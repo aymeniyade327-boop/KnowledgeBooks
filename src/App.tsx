@@ -8,10 +8,14 @@ import type {
   Language,
   NewsArticle,
   NewsFeedResponse,
+  NewsSearchLangScope,
+  NewsSearchResponse,
+  NewsSearchSourceFilter,
   SearchCategory,
   SearchResponse,
   SearchSourceKind,
   SortOrder,
+  VerificationStatus,
   VideoFeedResponse,
   VideoItem,
 } from './types.ts';
@@ -20,12 +24,13 @@ import { KnowledgeBooksLogo } from './components/KnowledgeBooksLogo.tsx';
 import { SearchHomeHero } from './components/SearchHomeHero.tsx';
 import { SearchBar } from './components/SearchBar.tsx';
 import { SearchResultsView } from './components/SearchResultsView.tsx';
+import { NewsSearchView } from './components/NewsSearchView.tsx';
 import { HomepageSections } from './components/HomepageSections.tsx';
 import { ArticleReader } from './components/ArticleReader.tsx';
 import { VideoCenter } from './components/VideoCenter.tsx';
 import { DiscoverView } from './components/DiscoverView.tsx';
 
-type PageView = 'home' | 'search' | 'news' | 'videos' | 'discover' | 'reader';
+type PageView = 'home' | 'search' | 'news' | 'news-search' | 'videos' | 'discover' | 'reader';
 
 const HISTORY_STORAGE_KEY = 'kb_search_history_v1';
 
@@ -79,8 +84,21 @@ export default function App() {
   const [activeVideo, setActiveVideo] = useState<VideoItem | null>(null);
 
   const [selectedArticle, setSelectedArticle] = useState<NewsArticle | null>(null);
+  const [articleReturnView, setArticleReturnView] = useState<'news' | 'news-search'>('news');
   const [sectionsMenuOpen, setSectionsMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Dedicated All-News Search Engine state
+  const [newsSearchQuery, setNewsSearchQuery] = useState('');
+  const [newsSearchLangScope, setNewsSearchLangScope] = useState<NewsSearchLangScope>('all');
+  const [newsSearchCategory, setNewsSearchCategory] = useState('all');
+  const [newsSearchSource, setNewsSearchSource] = useState<NewsSearchSourceFilter>('all');
+  const [newsSearchVerification, setNewsSearchVerification] = useState<'all' | VerificationStatus>('all');
+  const [newsSearchSort, setNewsSearchSort] = useState<SortOrder>('relevance');
+  const [newsSearchPage, setNewsSearchPage] = useState(1);
+  const [newsSearchResponse, setNewsSearchResponse] = useState<NewsSearchResponse | null>(null);
+  const [loadingNewsSearch, setLoadingNewsSearch] = useState(false);
+  const [newsSearchError, setNewsSearchError] = useState<string | null>(null);
 
   const t = TRANSLATIONS[lang];
 
@@ -236,6 +254,67 @@ export default function App() {
     },
     [t.aiAnswer.unavailableTitle, t.states.feedUnavailableDesc]
   );
+
+  const executeNewsSearch = useCallback(
+    async (opts: {
+      query: string;
+      langScope: NewsSearchLangScope;
+      category: string;
+      sourceFilter: NewsSearchSourceFilter;
+      verification: 'all' | VerificationStatus;
+      sort: SortOrder;
+      page: number;
+    }) => {
+      setLoadingNewsSearch(true);
+      setNewsSearchError(null);
+      try {
+        const params = new URLSearchParams({
+          q: opts.query.trim(),
+          lang: opts.langScope,
+          category: opts.category,
+          source: opts.sourceFilter,
+          verification: opts.verification,
+          sort: opts.sort,
+          page: String(opts.page),
+        });
+        const res = await fetch(`/api/news/search?${params.toString()}`);
+        if (!res.ok) {
+          throw new Error('News search request failed');
+        }
+        const data = (await res.json()) as NewsSearchResponse;
+        setNewsSearchResponse(data);
+        if (data.status === 'unavailable' && data.articles.length === 0) {
+          setNewsSearchError(t.states.feedUnavailableDesc);
+        }
+      } catch {
+        setNewsSearchError(t.states.feedUnavailableDesc);
+      } finally {
+        setLoadingNewsSearch(false);
+      }
+    },
+    [t.states.feedUnavailableDesc]
+  );
+
+  function openNewsSearchView(initialQuery = '', initialCategory = 'all') {
+    const cleanQ = initialQuery.trim();
+    setNewsSearchQuery(cleanQ);
+    setNewsSearchCategory(initialCategory || 'all');
+    setNewsSearchPage(1);
+    setView('news-search');
+    setSelectedArticle(null);
+    setSectionsMenuOpen(false);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    void executeNewsSearch({
+      query: cleanQ,
+      langScope: newsSearchLangScope,
+      category: initialCategory || 'all',
+      sourceFilter: newsSearchSource,
+      verification: newsSearchVerification,
+      sort: newsSearchSort,
+      page: 1,
+    });
+  }
 
   function handleRunSearch(queryText: string, categoryOverride?: SearchCategory) {
     const clean = queryText.trim();
@@ -396,6 +475,7 @@ export default function App() {
   }
 
   function handleSelectArticle(article: NewsArticle) {
+    setArticleReturnView(view === 'news-search' ? 'news-search' : 'news');
     setSelectedArticle(article);
     setView('reader');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -445,6 +525,17 @@ export default function App() {
               }`}
             >
               {t.nav.news}
+            </button>
+            <button
+              type="button"
+              onClick={() => openNewsSearchView(newsSearchQuery, 'all')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                view === 'news-search'
+                  ? 'border-[#1D4ED8] text-[#0A1628] font-semibold'
+                  : 'border-transparent hover:text-[#0A1628]'
+              }`}
+            >
+              {t.newsSearch.navLabel}
             </button>
             <button
               type="button"
@@ -559,6 +650,13 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => openNewsSearchView(newsSearchQuery, 'all')}
+                className="text-start px-3 py-2.5 rounded-lg text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
+              >
+                {t.newsSearch.navLabel}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   setView('videos');
                   setMobileMenuOpen(false);
@@ -593,7 +691,7 @@ export default function App() {
       </header>
 
       {/* Compact Top Search Bar when on Search / News / Videos / Discover / Reader */}
-      {view !== 'home' && (
+      {view !== 'home' && view !== 'news-search' && (
         <div className="border-b border-slate-200 bg-slate-50/70 py-3">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center gap-3">
             <div className="flex-1 max-w-2xl">
@@ -665,6 +763,143 @@ export default function App() {
                 onSelectVideo={handleSelectVideo}
                 onQuickSearch={(q) => handleRunSearch(q)}
               />
+            ) : view === 'news-search' ? (
+              <NewsSearchView
+                lang={lang}
+                t={t}
+                categories={categories}
+                query={newsSearchQuery}
+                langScope={newsSearchLangScope}
+                category={newsSearchCategory}
+                sourceFilter={newsSearchSource}
+                verification={newsSearchVerification}
+                sort={newsSearchSort}
+                page={newsSearchPage}
+                response={newsSearchResponse}
+                loading={loadingNewsSearch}
+                error={newsSearchError}
+                onSubmitSearch={(nextQ) => {
+                  setNewsSearchQuery(nextQ);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: nextQ,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: 1,
+                  });
+                }}
+                onLangScopeChange={(scope) => {
+                  setNewsSearchLangScope(scope);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: scope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: 1,
+                  });
+                }}
+                onCategoryChange={(cat) => {
+                  setNewsSearchCategory(cat);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: cat,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: 1,
+                  });
+                }}
+                onSourceChange={(src) => {
+                  setNewsSearchSource(src);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: src,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: 1,
+                  });
+                }}
+                onVerificationChange={(ver) => {
+                  setNewsSearchVerification(ver);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: ver,
+                    sort: newsSearchSort,
+                    page: 1,
+                  });
+                }}
+                onSortChange={(nextSort) => {
+                  setNewsSearchSort(nextSort);
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: nextSort,
+                    page: 1,
+                  });
+                }}
+                onPageChange={(nextPage) => {
+                  setNewsSearchPage(nextPage);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: nextPage,
+                  });
+                }}
+                onResetFilters={() => {
+                  setNewsSearchQuery('');
+                  setNewsSearchLangScope('all');
+                  setNewsSearchCategory('all');
+                  setNewsSearchSource('all');
+                  setNewsSearchVerification('all');
+                  setNewsSearchSort('relevance');
+                  setNewsSearchPage(1);
+                  void executeNewsSearch({
+                    query: '',
+                    langScope: 'all',
+                    category: 'all',
+                    sourceFilter: 'all',
+                    verification: 'all',
+                    sort: 'relevance',
+                    page: 1,
+                  });
+                }}
+                onRetry={() => {
+                  void executeNewsSearch({
+                    query: newsSearchQuery,
+                    langScope: newsSearchLangScope,
+                    category: newsSearchCategory,
+                    sourceFilter: newsSearchSource,
+                    verification: newsSearchVerification,
+                    sort: newsSearchSort,
+                    page: newsSearchPage,
+                  });
+                }}
+                onSelectArticle={handleSelectArticle}
+              />
             ) : view === 'reader' && selectedArticle ? (
               <ArticleReader
                 article={selectedArticle}
@@ -673,7 +908,7 @@ export default function App() {
                 lang={lang}
                 t={t}
                 onBack={() => {
-                  setView('news');
+                  setView(articleReturnView);
                   setSelectedArticle(null);
                 }}
                 onSelectArticle={handleSelectArticle}
@@ -721,6 +956,7 @@ export default function App() {
                 onOpenVideos={() => setView('videos')}
                 onOpenDiscover={() => setView('discover')}
                 onSelectCategory={navigateNewsCategory}
+                onOpenNewsSearch={openNewsSearchView}
               />
             ) : (
               /* HOME: Large Central Search Engine Hero + Curated Editorial Discovery Feed */
@@ -761,6 +997,7 @@ export default function App() {
                   onOpenVideos={() => setView('videos')}
                   onOpenDiscover={() => setView('discover')}
                   onSelectCategory={navigateNewsCategory}
+                  onOpenNewsSearch={openNewsSearchView}
                 />
               </div>
             )}
@@ -784,6 +1021,13 @@ export default function App() {
             <div className="md:col-span-6 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs text-slate-300">
               <button type="button" onClick={navigateHome} className="text-start py-1 hover:text-white">
                 {t.nav.search}
+              </button>
+              <button
+                type="button"
+                onClick={() => openNewsSearchView('', 'all')}
+                className="text-start py-1 hover:text-white"
+              >
+                {t.newsSearch.navLabel}
               </button>
               {categories.map((cat) => (
                 <button

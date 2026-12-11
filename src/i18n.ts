@@ -101,6 +101,51 @@ export interface TranslationDictionary {
     unverifiedOnly: string;
     refresh: string;
   };
+  newsSearch: {
+    navLabel: string;
+    title: string;
+    subtitle: string;
+    placeholder: string;
+    searchBtn: string;
+    clear: string;
+    quickTopicsLabel: string;
+    quickTopics: string[];
+    langScopeLabel: string;
+    langScopes: {
+      all: string;
+      en: string;
+      fr: string;
+      ar: string;
+    };
+    categoryLabel: string;
+    allCategories: string;
+    sourceLabel: string;
+    sources: {
+      all: string;
+      press: string;
+      google_news: string;
+      wikipedia: string;
+      facebook: string;
+    };
+    verificationLabel: string;
+    verifications: {
+      all: string;
+      verified: string;
+      unverified: string;
+    };
+    sortLabel: string;
+    sorts: {
+      relevance: string;
+      newest: string;
+    };
+    resultsLabel: string;
+    sourcesCheckedLabel: string;
+    loadingStatus: string;
+    emptyTitle: string;
+    emptyDesc: string;
+    resetFilters: string;
+    openDedicatedBtn: string;
+  };
   verification: {
     verifiedLabel: string;
     unverifiedLabel: string;
@@ -283,6 +328,53 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       verifiedOnly: 'Verified Sources',
       unverifiedOnly: 'Unverified Reports',
       refresh: 'Refresh Feeds',
+    },
+    newsSearch: {
+      navLabel: 'News Search',
+      title: 'All-News Search Engine',
+      subtitle:
+        'Search across all global news — international press feeds, Google News, Wikipedia News, and Wikinews in English, French, and Arabic.',
+      placeholder: 'Search any news topic, country, economy, sport, science, or breaking event...',
+      searchBtn: 'Search News',
+      clear: 'Clear',
+      quickTopicsLabel: 'Trending news topics:',
+      quickTopics: ['Global Economy', 'Climate Summit', 'Artificial Intelligence', 'Space Exploration', 'Football', 'Medical Breakthrough'],
+      langScopeLabel: 'Languages',
+      langScopes: {
+        all: 'All Languages (EN · FR · AR)',
+        en: 'English',
+        fr: 'Français',
+        ar: 'العربية',
+      },
+      categoryLabel: 'Category',
+      allCategories: 'All Categories',
+      sourceLabel: 'News Source',
+      sources: {
+        all: 'All News Sources',
+        press: 'International Press (RSS)',
+        google_news: 'Google News',
+        wikipedia: 'Wikipedia & Wikinews',
+        facebook: 'Facebook Pages',
+      },
+      verificationLabel: 'Verification',
+      verifications: {
+        all: 'All Reports',
+        verified: 'Verified Only',
+        unverified: 'Unverified Only',
+      },
+      sortLabel: 'Sort',
+      sorts: {
+        relevance: 'Relevance',
+        newest: 'Newest',
+      },
+      resultsLabel: 'news articles',
+      sourcesCheckedLabel: 'Sources searched',
+      loadingStatus: 'Searching across all global news sources...',
+      emptyTitle: 'No news matched this search',
+      emptyDesc:
+        'Try another keyword, switch to All Languages, or broaden your source and category filters.',
+      resetFilters: 'Reset filters',
+      openDedicatedBtn: 'Search All News',
     },
     verification: {
       verifiedLabel: 'Verified Source',
@@ -471,6 +563,53 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       unverifiedOnly: 'Rapports non vérifiés',
       refresh: 'Actualiser',
     },
+    newsSearch: {
+      navLabel: 'Moteur d’actualités',
+      title: 'Moteur de recherche sur toute l’actualité',
+      subtitle:
+        'Recherchez dans toute l’actualité mondiale — presse internationale, Google Actualités, Wikipédia Actualités et Wikinews en anglais, français et arabe.',
+      placeholder: 'Rechercher un sujet d’actualité, pays, économie, sport, sciences...',
+      searchBtn: 'Rechercher',
+      clear: 'Effacer',
+      quickTopicsLabel: 'Sujets d’actualité :',
+      quickTopics: ['Économie mondiale', 'Climat', 'Intelligence artificielle', 'Espace', 'Football', 'Santé'],
+      langScopeLabel: 'Langues',
+      langScopes: {
+        all: 'Toutes les langues (EN · FR · AR)',
+        en: 'English',
+        fr: 'Français',
+        ar: 'العربية',
+      },
+      categoryLabel: 'Rubrique',
+      allCategories: 'Toutes les rubriques',
+      sourceLabel: 'Source d’actualités',
+      sources: {
+        all: 'Toutes les sources',
+        press: 'Presse internationale (RSS)',
+        google_news: 'Google Actualités',
+        wikipedia: 'Wikipédia & Wikinews',
+        facebook: 'Pages Facebook',
+      },
+      verificationLabel: 'Vérification',
+      verifications: {
+        all: 'Tous les articles',
+        verified: 'Sources vérifiées uniquement',
+        unverified: 'Rapports non vérifiés uniquement',
+      },
+      sortLabel: 'Trier',
+      sorts: {
+        relevance: 'Pertinence',
+        newest: 'Plus récents',
+      },
+      resultsLabel: 'articles d’actualité',
+      sourcesCheckedLabel: 'Sources interrogées',
+      loadingStatus: 'Recherche en direct dans toutes les sources d’actualités...',
+      emptyTitle: 'Aucune actualité ne correspond à cette recherche',
+      emptyDesc:
+        'Essayez d’autres mots-clés, sélectionnez Toutes les langues ou élargissez vos filtres.',
+      resetFilters: 'Réinitialiser les filtres',
+      openDedicatedBtn: 'Rechercher dans toute l’actualité',
+    },
     verification: {
       verifiedLabel: 'Source vérifiée',
       unverifiedLabel: 'Rapport non vérifié',
@@ -657,6 +796,53 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       verifiedOnly: 'مصادر موثقة',
       unverifiedOnly: 'تقارير غير مؤكدة',
       refresh: 'تحديث المصادر',
+    },
+    newsSearch: {
+      navLabel: 'بحث كل الأخبار',
+      title: 'محرك البحث الشامل في كل الأخبار',
+      subtitle:
+        'ابحث في جميع الأخبار العالمية — وكالات الصحافة الدولية، أخبار جوجل، أخبار ويكيبيديا، وويكي الأخبار بالعربية والفرنسية والإنجليزية.',
+      placeholder: 'ابحث عن أي خبر، دولة، اقتصاد، رياضة، علوم، أو حدث عاجل...',
+      searchBtn: 'ابحث في الأخبار',
+      clear: 'مسح',
+      quickTopicsLabel: 'مواضيع إخبارية مقترحة:',
+      quickTopics: ['الاقتصاد العالمي', 'المناخ', 'الذكاء الاصطناعي', 'استكشاف الفضاء', 'كرة القدم', 'الصحة والطب'],
+      langScopeLabel: 'اللغات',
+      langScopes: {
+        all: 'كل اللغات (عربي · فرنسي · إنجليزي)',
+        en: 'English',
+        fr: 'Français',
+        ar: 'العربية',
+      },
+      categoryLabel: 'القسم',
+      allCategories: 'كل الأقسام',
+      sourceLabel: 'مصدر الأخبار',
+      sources: {
+        all: 'جميع مصادر الأخبار',
+        press: 'الصحافة الدولية (RSS)',
+        google_news: 'أخبار جوجل (Google News)',
+        wikipedia: 'أخبار ويكيبيديا وويكي الأخبار',
+        facebook: 'صفحات فيسبوك',
+      },
+      verificationLabel: 'التحقق',
+      verifications: {
+        all: 'كل التقارير',
+        verified: 'المصادر الموثقة فقط',
+        unverified: 'التقارير غير المؤكدة فقط',
+      },
+      sortLabel: 'الترتيب',
+      sorts: {
+        relevance: 'الأكثر صلة',
+        newest: 'الأحدث',
+      },
+      resultsLabel: 'خبر وتقرير',
+      sourcesCheckedLabel: 'المصادر المفحوصة',
+      loadingStatus: 'جاري البحث في جميع مصادر الأخبار العالمية...',
+      emptyTitle: 'لم يتم العثور على أخبار مطابقة',
+      emptyDesc:
+        'جرّب كلمات بحث مختلفة، أو اختر كل اللغات، أو وسّع نطاق المصادر والأقسام.',
+      resetFilters: 'إعادة ضبط الفلاتر',
+      openDedicatedBtn: 'ابحث في كل الأخبار',
     },
     verification: {
       verifiedLabel: 'مصدر موثق',

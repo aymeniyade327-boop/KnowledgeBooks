@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Play,
   RefreshCw,
+  Search,
 } from 'lucide-react';
 import type { CategoryItem, FacebookFeedStatus, Language, NewsArticle, VideoItem } from '../types.ts';
 import type { TranslationDictionary } from '../i18n.ts';
@@ -36,6 +37,7 @@ interface HomepageSectionsProps {
   onOpenVideos: () => void;
   onOpenDiscover: () => void;
   onSelectCategory: (slug: string) => void;
+  onOpenNewsSearch?: (initialQuery?: string, category?: string) => void;
 }
 
 export const HomepageSections: React.FC<HomepageSectionsProps> = ({
@@ -60,7 +62,9 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
   onOpenVideos,
   onOpenDiscover,
   onSelectCategory,
+  onOpenNewsSearch,
 }) => {
+  const [inlineNewsQuery, setInlineNewsQuery] = React.useState('');
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
   const wikipediaNewsArticles = articles.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
 
@@ -85,6 +89,31 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            {onOpenNewsSearch && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onOpenNewsSearch(inlineNewsQuery.trim(), activeCategory);
+                }}
+                className="flex items-center rounded-lg border border-slate-200 bg-white focus-within:border-[#1D4ED8] px-2.5 py-1 gap-2"
+              >
+                <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+                <input
+                  type="search"
+                  value={inlineNewsQuery}
+                  onChange={(e) => setInlineNewsQuery(e.target.value)}
+                  placeholder={t.newsSearch.placeholder}
+                  aria-label={t.newsSearch.openDedicatedBtn}
+                  className="w-44 sm:w-56 text-xs text-[#0A1628] placeholder:text-slate-400 focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="px-2.5 py-1 rounded bg-[#1D4ED8] hover:bg-blue-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {t.newsSearch.searchBtn}
+                </button>
+              </form>
+            )}
             {onWikiOnlyChange && (
               <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
                 <button
@@ -389,18 +418,30 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
       {/* 2. TOP INTERNATIONAL HEADLINES */}
       {topHeadlines.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
               {t.sections.topHeadlines}
             </h2>
-            <button
-              type="button"
-              onClick={() => onSelectCategory('world')}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
-            >
-              <span>{t.nav.world}</span>
-              <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            <div className="flex items-center gap-4">
+              {onOpenNewsSearch && (
+                <button
+                  type="button"
+                  onClick={() => onOpenNewsSearch('', 'all')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0A1628] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.newsSearch.openDedicatedBtn}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onSelectCategory('world')}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
+              >
+                <span>{t.nav.world}</span>
+                <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {topHeadlines.map((article) => (

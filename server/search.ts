@@ -120,7 +120,7 @@ async function fetchWikipediaResults(
   } | null;
 }> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 7500);
+  const timeout = setTimeout(() => controller.abort(), 5000);
   try {
     const searchUrl = new URL(`https://${lang}.wikipedia.org/w/api.php`);
     searchUrl.searchParams.set('action', 'query');
@@ -365,7 +365,7 @@ async function fetchGoogleCustomSearch(
   }
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 4500);
   try {
     const endpoint = new URL('https://www.googleapis.com/customsearch/v1');
     endpoint.searchParams.set('key', apiKey);
@@ -596,7 +596,7 @@ async function fetchOpenLibraryBooks(
   }
 }
 
-async function fetchGoogleNewsRssSearch(
+export async function fetchGoogleNewsRssSearch(
   query: string,
   lang: Language
 ): Promise<SearchResultItem[]> {
@@ -686,7 +686,7 @@ async function fetchGoogleNewsRssSearch(
   }
 }
 
-async function fetchWikinewsSearch(
+export async function fetchWikinewsSearch(
   query: string,
   lang: Language
 ): Promise<SearchResultItem[]> {

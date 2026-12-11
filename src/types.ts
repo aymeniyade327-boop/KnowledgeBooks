@@ -88,6 +88,27 @@ export interface NewsFeedResponse {
   };
 }
 
+export type NewsSearchSourceFilter = 'all' | 'press' | 'google_news' | 'wikipedia' | 'facebook';
+export type NewsSearchLangScope = 'all' | Language;
+
+export interface NewsSearchResponse {
+  query: string;
+  category: string;
+  langScope: NewsSearchLangScope;
+  sourceFilter: NewsSearchSourceFilter;
+  verification: 'all' | VerificationStatus;
+  sort: SortOrder;
+  page: number;
+  pageSize: number;
+  totalResults: number;
+  totalPages: number;
+  articles: NewsArticle[];
+  sourcesChecked: string[];
+  status: 'ok' | 'partial' | 'unavailable';
+  latencyMs: number;
+  facebookStatus?: FacebookFeedStatus;
+}
+
 export interface VideoFeedResponse {
   videos: VideoItem[];
   status: 'ok' | 'partial' | 'unavailable';

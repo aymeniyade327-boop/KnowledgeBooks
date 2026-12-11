@@ -74,37 +74,42 @@ Instructions:
 3. NEVER invent sources, URLs, statistics, or citation numbers outside [1..${validSources.length}]. If the sources are sparse, only state what is actually present.`;
 
   try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
-        thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        systemInstruction:
-          'You are the KnowledgeBooks research synthesizer. You strictly cite only the numbered retrieved sources provided to you and never fabricate facts or citations.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            sourcedFacts: {
-              type: Type.ARRAY,
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  fact: { type: Type.STRING },
-                  citationIndices: {
-                    type: Type.ARRAY,
-                    items: { type: Type.INTEGER },
+    const response = await Promise.race([
+      ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config: {
+          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          systemInstruction:
+            'You are the KnowledgeBooks research synthesizer. You strictly cite only the numbered retrieved sources provided to you and never fabricate facts or citations.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              sourcedFacts: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    fact: { type: Type.STRING },
+                    citationIndices: {
+                      type: Type.ARRAY,
+                      items: { type: Type.INTEGER },
+                    },
                   },
+                  required: ['fact', 'citationIndices'],
                 },
-                required: ['fact', 'citationIndices'],
               },
+              aiExplanation: { type: Type.STRING },
             },
-            aiExplanation: { type: Type.STRING },
+            required: ['sourcedFacts', 'aiExplanation'],
           },
-          required: ['sourcedFacts', 'aiExplanation'],
         },
-      },
-    });
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('AI synthesis timed out')), 8500)
+      ),
+    ]);
 
     const rawText = (response.text ?? '{}').trim();
     const parsed = JSON.parse(rawText) as {
