@@ -1,0 +1,223 @@
+import React from 'react';
+import { ArrowRight, ArrowLeft, ShieldCheck, Globe2, Microscope, Film } from 'lucide-react';
+import type { CategoryItem, Language } from '../types.ts';
+import type { TranslationDictionary } from '../i18n.ts';
+
+interface DiscoverViewProps {
+  categories: CategoryItem[];
+  lang: Language;
+  t: TranslationDictionary;
+  onSelectCategory: (slug: string) => void;
+  onOpenVideos: () => void;
+}
+
+const TRUSTED_SOURCES = [
+  { name: 'BBC News / World / Science', domain: 'bbc.com', focus: 'World, Science, Tech, Business, Education' },
+  { name: 'NASA Breaking News', domain: 'nasa.gov', focus: 'Space Exploration & Astrophysics' },
+  { name: 'World Health Organization', domain: 'who.int', focus: 'Global Public Health' },
+  { name: 'France 24 (EN / FR / AR)', domain: 'france24.com', focus: 'International Affairs & Culture' },
+  { name: 'Al Jazeera (EN / AR)', domain: 'aljazeera.com', focus: 'Global & Middle East Coverage' },
+  { name: 'Le Monde & Futura-Sciences', domain: 'lemonde.fr', focus: 'Francophone Science, Tech & Economy' },
+  { name: 'The Conversation', domain: 'theconversation.com', focus: 'Academic Research & Education' },
+  { name: 'Ars Technica & ScienceDaily', domain: 'arstechnica.com', focus: 'Engineering & Peer-Reviewed Studies' },
+];
+
+export const DiscoverView: React.FC<DiscoverViewProps> = ({
+  categories,
+  lang,
+  t,
+  onSelectCategory,
+  onOpenVideos,
+}) => {
+  const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-14">
+      {/* Editorial Header Banner */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch border-b border-slate-200 pb-12">
+        <div className="lg:col-span-6 flex flex-col justify-center space-y-5">
+          <p className="text-xs font-semibold uppercase tracking-widest text-[#1D4ED8]">
+            {t.discover.pillarsTitle}
+          </p>
+          <h1 className="font-editorial text-4xl md:text-5xl font-bold text-[#0A1628] leading-[1.12] headline-balance">
+            {t.discover.title}
+          </h1>
+          <p className="text-base md:text-lg text-slate-600 leading-relaxed max-w-xl">
+            {t.discover.subtitle}
+          </p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => onSelectCategory('science')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0A1628] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors"
+            >
+              <span>{t.nav.science}</span>
+              <ArrowIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={onOpenVideos}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-slate-300 text-[#0A1628] text-sm font-semibold hover:border-[#0A1628] transition-colors"
+            >
+              <span>{t.sections.viewAllVideos}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
+          <img
+            src="/src/assets/images/editorial_world_atlas_1796983918936.jpg"
+            alt={t.discover.title}
+            className="w-full h-full object-cover min-h-[260px]"
+          />
+        </div>
+      </section>
+
+      {/* Three Knowledge Pillars */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white flex flex-col">
+          <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
+            <img
+              src="/src/assets/images/editorial_world_atlas_1796983918936.jpg"
+              alt={t.discover.pillarWorldTitle}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="p-6 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
+                <Globe2 className="w-4 h-4" aria-hidden="true" />
+                <span>{t.nav.world}</span>
+              </div>
+              <h2 className="font-editorial text-xl font-bold text-[#0A1628]">
+                {t.discover.pillarWorldTitle}
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">{t.discover.pillarWorldDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectCategory('world')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline pt-2"
+            >
+              <span>{t.discover.browseTopic}</span>
+              <ArrowIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white flex flex-col">
+          <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
+            <img
+              src="/src/assets/images/science_observatory_study_1796983920851.jpg"
+              alt={t.discover.pillarScienceTitle}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="p-6 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
+                <Microscope className="w-4 h-4" aria-hidden="true" />
+                <span>{t.nav.science}</span>
+              </div>
+              <h2 className="font-editorial text-xl font-bold text-[#0A1628]">
+                {t.discover.pillarScienceTitle}
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">{t.discover.pillarScienceDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSelectCategory('science')}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline pt-2"
+            >
+              <span>{t.discover.browseTopic}</span>
+              <ArrowIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <div className="border border-slate-200 rounded-xl overflow-hidden bg-white flex flex-col">
+          <div className="aspect-[16/10] bg-slate-100 overflow-hidden">
+            <img
+              src="/src/assets/images/documentary_archive_cinema_1796983921010.jpg"
+              alt={t.discover.pillarDocsTitle}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="p-6 space-y-3 flex-1 flex flex-col justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[#1D4ED8]">
+                <Film className="w-4 h-4" aria-hidden="true" />
+                <span>{t.nav.videos}</span>
+              </div>
+              <h2 className="font-editorial text-xl font-bold text-[#0A1628]">
+                {t.discover.pillarDocsTitle}
+              </h2>
+              <p className="text-sm text-slate-600 leading-relaxed">{t.discover.pillarDocsDesc}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenVideos}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1D4ED8] hover:underline pt-2"
+            >
+              <span>{t.sections.viewAllVideos}</span>
+              <ArrowIcon className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* All Sections Quick Index */}
+      <section className="space-y-5">
+        <h2 className="font-editorial text-2xl font-bold text-[#0A1628]">
+          {t.nav.sections}
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {categories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => onSelectCategory(cat.slug)}
+              className="group p-4 text-start rounded-xl border border-slate-200 bg-white hover:border-[#1D4ED8] hover:bg-slate-50 transition-colors flex items-center justify-between"
+            >
+              <span className="font-semibold text-sm text-[#0A1628] group-hover:text-[#1D4ED8]">
+                {cat.labels[lang] || cat.labels.en}
+              </span>
+              <ArrowIcon className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8]" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Trusted Source Directory */}
+      <section className="bg-[#0A1628] text-white rounded-2xl p-8 md:p-10 space-y-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-blue-300">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+              <span>{t.verification.explanationTitle}</span>
+            </div>
+            <h2 className="font-editorial text-2xl md:text-3xl font-bold">
+              {t.discover.sourceDirectoryTitle}
+            </h2>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {t.discover.sourceDirectoryDesc}
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {TRUSTED_SOURCES.map((src) => (
+            <div key={src.domain} className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
+              <p className="font-semibold text-sm text-white">{src.name}</p>
+              <p className="font-mono-tabular text-xs text-blue-300">{src.domain}</p>
+              <p className="text-xs text-slate-300 leading-relaxed">{src.focus}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+};

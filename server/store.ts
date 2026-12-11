@@ -1,0 +1,68 @@
+import type { CategoryItem } from '../src/types.ts';
+
+export const DEFAULT_CATEGORIES: CategoryItem[] = [
+  {
+    id: 'cat-world',
+    slug: 'world',
+    labels: { en: 'World News', fr: 'Monde', ar: 'أخبار العالم' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 1,
+  },
+  {
+    id: 'cat-technology',
+    slug: 'technology',
+    labels: { en: 'Technology', fr: 'Technologie', ar: 'تكنولوجيا' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 2,
+  },
+  {
+    id: 'cat-science',
+    slug: 'science',
+    labels: { en: 'Science', fr: 'Sciences', ar: 'علوم' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 3,
+  },
+  {
+    id: 'cat-business',
+    slug: 'business',
+    labels: { en: 'Business', fr: 'Économie', ar: 'أعمال واقتصاد' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 4,
+  },
+  {
+    id: 'cat-sports',
+    slug: 'sports',
+    labels: { en: 'Sports', fr: 'Sports', ar: 'رياضة' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 5,
+  },
+  {
+    id: 'cat-health',
+    slug: 'health',
+    labels: { en: 'Health', fr: 'Santé', ar: 'صحة' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 6,
+  },
+  {
+    id: 'cat-entertainment',
+    slug: 'entertainment',
+    labels: { en: 'Entertainment', fr: 'Culture & Médias', ar: 'ثقافة وفنون' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 7,
+  },
+  {
+    id: 'cat-education',
+    slug: 'education',
+    labels: { en: 'Education', fr: 'Éducation', ar: 'تعليم' },
+    enabled: true,
+    isBuiltIn: true,
+    order: 8,
+  },
+];

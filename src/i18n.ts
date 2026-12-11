@@ -1,0 +1,742 @@
+import type { Language } from './types.ts';
+
+export interface TranslationDictionary {
+  tagline: string;
+  nav: {
+    search: string;
+    news: string;
+    world: string;
+    technology: string;
+    science: string;
+    sports: string;
+    business: string;
+    health: string;
+    entertainment: string;
+    education: string;
+    videos: string;
+    discover: string;
+    sections: string;
+  };
+  searchEngine: {
+    heroTitle: string;
+    heroSubtitle: string;
+    placeholder: string;
+    searchBtn: string;
+    clear: string;
+    recentSearches: string;
+    clearHistory: string;
+    suggestions: string;
+    quickTopicsLabel: string;
+    quickTopics: string[];
+    categories: {
+      all: string;
+      news: string;
+      images: string;
+      videos: string;
+      science: string;
+      education: string;
+      technology: string;
+      books: string;
+    };
+    filters: {
+      advancedFilters: string;
+      sortBy: string;
+      relevance: string;
+      newest: string;
+      sourceLabel: string;
+      allSources: string;
+      wikipedia: string;
+      google: string;
+      newsSource: string;
+      facebookSource: string;
+      sciencePapers: string;
+      booksSource: string;
+      videosSource: string;
+      imagesSource: string;
+      verifiedOnly: string;
+    };
+    resultsCount: string;
+    noResultsTitle: string;
+    noResultsDesc: string;
+    googleUnconfiguredNotice: string;
+    facebookUnconfiguredNotice: string;
+    searchingStatus: string;
+    paginationPrev: string;
+    paginationNext: string;
+    pageLabel: string;
+    watchVideo: string;
+    openSource: string;
+  };
+  knowledgePanel: {
+    heading: string;
+    overview: string;
+    importantFacts: string;
+    readWikipedia: string;
+    relatedArticles: string;
+    relatedVideos: string;
+    authorizedImages: string;
+  };
+  aiAnswer: {
+    title: string;
+    loading: string;
+    sourcedFactsHeading: string;
+    sourcedFactsBadge: string;
+    aiExplanationHeading: string;
+    aiGeneratedBadge: string;
+    citationsHeading: string;
+    disclaimer: string;
+    unavailableTitle: string;
+  };
+  search: {
+    placeholder: string;
+    button: string;
+    clear: string;
+    resultsFor: string;
+    noResults: string;
+  };
+  filters: {
+    allCategories: string;
+    allReports: string;
+    verifiedOnly: string;
+    unverifiedOnly: string;
+    refresh: string;
+  };
+  verification: {
+    verifiedLabel: string;
+    unverifiedLabel: string;
+    explanationTitle: string;
+    verifiedDesc: string;
+    unverifiedDesc: string;
+  };
+  sections: {
+    breakingKicker: string;
+    topHeadlines: string;
+    wikipediaNews: string;
+    wikipediaNewsSubtitle: string;
+    wikipediaFilterAll: string;
+    wikipediaFilterOnly: string;
+    latestNews: string;
+    trendingStories: string;
+    featuredVideos: string;
+    popularDocumentaries: string;
+    scienceTech: string;
+    recommendedArticles: string;
+    viewAllVideos: string;
+    exploreDiscover: string;
+  };
+  states: {
+    loadingNews: string;
+    loadingVideos: string;
+    feedUnavailableTitle: string;
+    feedUnavailableDesc: string;
+    partialFeedNotice: string;
+    facebookUnconfiguredNewsNotice: string;
+    retry: string;
+    noArticlesCategory: string;
+    noVideosCategory: string;
+  };
+  reader: {
+    backToFeed: string;
+    publishedOn: string;
+    sourceLabel: string;
+    copyrightNotice: string;
+    readOriginal: string;
+    relatedStories: string;
+    verificationPanel: string;
+  };
+  videos: {
+    centerTitle: string;
+    centerSubtitle: string;
+    allVideos: string;
+    education: string;
+    documentary: string;
+    science: string;
+    world: string;
+    watchOnYoutube: string;
+    closePlayer: string;
+    nowPlaying: string;
+  };
+  discover: {
+    title: string;
+    subtitle: string;
+    pillarsTitle: string;
+    pillarWorldTitle: string;
+    pillarWorldDesc: string;
+    pillarScienceTitle: string;
+    pillarScienceDesc: string;
+    pillarDocsTitle: string;
+    pillarDocsDesc: string;
+    sourceDirectoryTitle: string;
+    sourceDirectoryDesc: string;
+    browseTopic: string;
+  };
+  footer: {
+    mission: string;
+    editorialPolicy: string;
+    copyright: string;
+  };
+}
+
+export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
+  en: {
+    tagline: 'Discover the world. Understand everything.',
+    nav: {
+      search: 'Search',
+      news: 'News',
+      world: 'World News',
+      technology: 'Technology',
+      science: 'Science',
+      sports: 'Sports',
+      business: 'Business',
+      health: 'Health',
+      entertainment: 'Entertainment',
+      education: 'Education',
+      videos: 'Videos',
+      discover: 'Discover',
+      sections: 'Sections',
+    },
+    searchEngine: {
+      heroTitle: 'Discover the world. Understand everything.',
+      heroSubtitle:
+        'Search verified encyclopedia entries, international journalism, peer-reviewed research, books, imagery, and educational cinema in one unified index.',
+      placeholder: 'Search topics, science, world news, books, videos...',
+      searchBtn: 'Search',
+      clear: 'Clear',
+      recentSearches: 'Recent searches',
+      clearHistory: 'Clear history',
+      suggestions: 'Wikipedia suggestions',
+      quickTopicsLabel: 'Explore topics:',
+      quickTopics: ['James Webb Space Telescope', 'Quantum Computing', 'Climate Change', 'Renewable Energy', 'Ibn Khaldun'],
+      categories: {
+        all: 'All',
+        news: 'News',
+        images: 'Images',
+        videos: 'Videos',
+        science: 'Science',
+        education: 'Education',
+        technology: 'Technology',
+        books: 'Books',
+      },
+      filters: {
+        advancedFilters: 'Filters',
+        sortBy: 'Sort',
+        relevance: 'Relevance',
+        newest: 'Newest',
+        sourceLabel: 'Source',
+        allSources: 'All Sources',
+        wikipedia: 'Wikipedia',
+        google: 'Google',
+        newsSource: 'International News',
+        facebookSource: 'Facebook Pages',
+        sciencePapers: 'Science Papers (OpenAlex)',
+        booksSource: 'Books (Open Library)',
+        videosSource: 'Videos (YouTube)',
+        imagesSource: 'Images (Wikimedia)',
+        verifiedOnly: 'Verified sources only',
+      },
+      resultsCount: 'results',
+      noResultsTitle: 'No matching verified records found',
+      noResultsDesc:
+        'Try broadening your search terms, switching to All categories, or changing language edition.',
+      googleUnconfiguredNotice:
+        'Google Programmable Search is not configured on this server. Displaying live results from Wikipedia, OpenAlex, Open Library, Wikimedia Commons, International News, and YouTube.',
+      facebookUnconfiguredNotice:
+        'Facebook Page news feed is not configured on this server (requires FACEBOOK_ACCESS_TOKEN in server Secrets).',
+      searchingStatus: 'Searching global knowledge indexes...',
+      paginationPrev: 'Previous',
+      paginationNext: 'Next',
+      pageLabel: 'Page',
+      watchVideo: 'Watch Video',
+      openSource: 'Open Source',
+    },
+    knowledgePanel: {
+      heading: 'Knowledge Panel',
+      overview: 'Overview',
+      importantFacts: 'Key Facts',
+      readWikipedia: 'Read full entry on Wikipedia',
+      relatedArticles: 'Related Articles',
+      relatedVideos: 'Related Educational Videos',
+      authorizedImages: 'Authorized Media',
+    },
+    aiAnswer: {
+      title: 'AI Knowledge Synthesis',
+      loading: 'Synthesizing retrieved sources with citations...',
+      sourcedFactsHeading: 'Sourced Facts',
+      sourcedFactsBadge: 'Verified from retrieved sources',
+      aiExplanationHeading: 'AI Overview',
+      aiGeneratedBadge: 'AI-generated explanation',
+      citationsHeading: 'Referenced Sources',
+      disclaimer:
+        'Sourced facts cite retrieved records directly. The overview is AI-generated strictly from those sources—click any citation to inspect the primary publisher.',
+      unavailableTitle: 'AI synthesis unavailable',
+    },
+    search: {
+      placeholder: 'Search world news, science, documentaries...',
+      button: 'Search',
+      clear: 'Clear',
+      resultsFor: 'Results for',
+      noResults: 'No matching reports or videos found. Try another keyword or clear filters.',
+    },
+    filters: {
+      allCategories: 'All Sections',
+      allReports: 'All Reports',
+      verifiedOnly: 'Verified Sources',
+      unverifiedOnly: 'Unverified Reports',
+      refresh: 'Refresh Feeds',
+    },
+    verification: {
+      verifiedLabel: 'Verified Source',
+      unverifiedLabel: 'Unverified Report',
+      explanationTitle: 'Source Verification Standard',
+      verifiedDesc:
+        'Published by an established international broadcaster, scientific agency, encyclopedia, or peer-reviewed repository.',
+      unverifiedDesc:
+        'External report pending independent international corroboration. Inspect the primary source before citing.',
+    },
+    sections: {
+      breakingKicker: 'Breaking & Lead Dispatch',
+      topHeadlines: 'Top International Headlines',
+      wikipediaNews: 'Wikipedia · In the News',
+      wikipediaNewsSubtitle: 'Live encyclopedic current-events dispatches curated from Wikipedia.',
+      wikipediaFilterAll: 'All News Sources',
+      wikipediaFilterOnly: 'Wikipedia News Only',
+      latestNews: 'Latest News',
+      trendingStories: 'Trending Stories',
+      featuredVideos: 'Featured Educational Videos',
+      popularDocumentaries: 'Popular Documentaries',
+      scienceTech: 'Science & Technology Discoveries',
+      recommendedArticles: 'Recommended Articles',
+      viewAllVideos: 'Open Video Center',
+      exploreDiscover: 'Explore Knowledge Atlas',
+    },
+    states: {
+      loadingNews: 'Fetching live dispatches from international sources...',
+      loadingVideos: 'Loading authorized educational channels...',
+      feedUnavailableTitle: 'Live feed temporarily unavailable',
+      feedUnavailableDesc:
+        'Upstream international feeds could not be reached right now. KnowledgeBooks never displays fabricated results. Please retry shortly.',
+      partialFeedNotice: 'Some upstream sources timed out; showing available dispatches.',
+      facebookUnconfiguredNewsNotice:
+        'Facebook Page news integration is ready on the server but requires FACEBOOK_ACCESS_TOKEN in Secrets to retrieve live Meta Graph API posts.',
+      retry: 'Retry',
+      noArticlesCategory: 'No articles matched this category and filter.',
+      noVideosCategory: 'No videos available in this category right now.',
+    },
+    reader: {
+      backToFeed: 'Back to KnowledgeBooks',
+      publishedOn: 'Published',
+      sourceLabel: 'Original Publisher',
+      copyrightNotice:
+        'To respect copyright and support independent journalism, KnowledgeBooks presents a concise summary and attribution. Read the complete article on the publisher website.',
+      readOriginal: 'Read Full Article on Publisher Site',
+      relatedStories: 'Related Coverage',
+      verificationPanel: 'Verification Assessment',
+    },
+    videos: {
+      centerTitle: 'KnowledgeBooks Video Center',
+      centerSubtitle: 'Authorized educational lectures, science explainers, documentaries, and global briefings.',
+      allVideos: 'All Videos',
+      education: 'Educational',
+      documentary: 'Documentaries',
+      science: 'Science & Tech',
+      world: 'World News',
+      watchOnYoutube: 'Watch on YouTube',
+      closePlayer: 'Close Player',
+      nowPlaying: 'Now Playing',
+    },
+    discover: {
+      title: 'Discover KnowledgeBooks',
+      subtitle: 'Curated pathways into global journalism, scientific inquiry, and documentary cinema.',
+      pillarsTitle: 'Knowledge Pillars',
+      pillarWorldTitle: 'Global Affairs & Context',
+      pillarWorldDesc: 'Cross-border reporting from public broadcasters across Europe, the Middle East, Africa, and the Americas.',
+      pillarScienceTitle: 'Observatory & Frontier Science',
+      pillarScienceDesc: 'Primary dispatches from space agencies, research institutes, and science desks.',
+      pillarDocsTitle: 'Documentary Cinema Archive',
+      pillarDocsDesc: 'Long-form visual investigations and educational series from authorized broadcasters.',
+      sourceDirectoryTitle: 'Trusted Source Directory & Verification Policy',
+      sourceDirectoryDesc:
+        'KnowledgeBooks distinguishes established editorial institutions from unverified reports and links directly to original publishers.',
+      browseTopic: 'Explore Section',
+    },
+    footer: {
+      mission: 'Discover the world. Understand everything. Global knowledge search & multilingual journalism with direct publisher attribution.',
+      editorialPolicy: 'Wikipedia · OpenAlex · Open Library · International Press · EN / FR / AR',
+      copyright: 'KnowledgeBooks Global Search & Media Platform',
+    },
+  },
+  fr: {
+    tagline: 'Découvrir le monde. Tout comprendre.',
+    nav: {
+      search: 'Recherche',
+      news: 'Actualités',
+      world: 'Monde',
+      technology: 'Technologie',
+      science: 'Sciences',
+      sports: 'Sports',
+      business: 'Économie',
+      health: 'Santé',
+      entertainment: 'Culture',
+      education: 'Éducation',
+      videos: 'Vidéos',
+      discover: 'Découvrir',
+      sections: 'Rubriques',
+    },
+    searchEngine: {
+      heroTitle: 'Découvrir le monde. Tout comprendre.',
+      heroSubtitle:
+        'Interrogez Wikipédia, la presse internationale, la recherche scientifique, les livres, les images et les documentaires éducatifs dans un moteur unifié.',
+      placeholder: 'Rechercher sujets, sciences, actualités, livres, vidéos...',
+      searchBtn: 'Rechercher',
+      clear: 'Effacer',
+      recentSearches: 'Recherches récentes',
+      clearHistory: 'Effacer l’historique',
+      suggestions: 'Suggestions Wikipédia',
+      quickTopicsLabel: 'Sujets à explorer :',
+      quickTopics: ['Télescope James-Webb', 'Informatique quantique', 'Changement climatique', 'Énergie renouvelable', 'Ibn Khaldoun'],
+      categories: {
+        all: 'Tout',
+        news: 'Actualités',
+        images: 'Images',
+        videos: 'Vidéos',
+        science: 'Sciences',
+        education: 'Éducation',
+        technology: 'Technologie',
+        books: 'Livres',
+      },
+      filters: {
+        advancedFilters: 'Filtres',
+        sortBy: 'Trier',
+        relevance: 'Pertinence',
+        newest: 'Plus récents',
+        sourceLabel: 'Source',
+        allSources: 'Toutes les sources',
+        wikipedia: 'Wikipédia',
+        google: 'Google',
+        newsSource: 'Presse internationale',
+        facebookSource: 'Pages Facebook',
+        sciencePapers: 'Articles scientifiques (OpenAlex)',
+        booksSource: 'Livres (Open Library)',
+        videosSource: 'Vidéos (YouTube)',
+        imagesSource: 'Images (Wikimedia)',
+        verifiedOnly: 'Sources vérifiées uniquement',
+      },
+      resultsCount: 'résultats',
+      noResultsTitle: 'Aucun résultat vérifié correspondant',
+      noResultsDesc:
+        'Essayez d’élargir vos mots-clés, de sélectionner Tout ou de changer de langue.',
+      googleUnconfiguredNotice:
+        'Google Programmable Search n’est pas configuré sur ce serveur. Affichage des résultats en direct de Wikipédia, OpenAlex, Open Library, Wikimedia Commons, Presse internationale et YouTube.',
+      facebookUnconfiguredNotice:
+        'Le flux d’actualités des Pages Facebook n’est pas configuré sur ce serveur (requiert FACEBOOK_ACCESS_TOKEN dans les Secrets).',
+      searchingStatus: 'Recherche dans les index mondiaux...',
+      paginationPrev: 'Précédent',
+      paginationNext: 'Suivant',
+      pageLabel: 'Page',
+      watchVideo: 'Regarder',
+      openSource: 'Ouvrir la source',
+    },
+    knowledgePanel: {
+      heading: 'Panneau de connaissances',
+      overview: 'Aperçu',
+      importantFacts: 'Faits clés',
+      readWikipedia: 'Lire l’article complet sur Wikipédia',
+      relatedArticles: 'Articles associés',
+      relatedVideos: 'Vidéos éducatives associées',
+      authorizedImages: 'Médias autorisés',
+    },
+    aiAnswer: {
+      title: 'Synthèse IA des connaissances',
+      loading: 'Synthèse des sources récupérées avec citations...',
+      sourcedFactsHeading: 'Faits sourcés',
+      sourcedFactsBadge: 'Vérifié d’après les sources récupérées',
+      aiExplanationHeading: 'Aperçu généré par l’IA',
+      aiGeneratedBadge: 'Explication générée par l’IA',
+      citationsHeading: 'Sources citées',
+      disclaimer:
+        'Les faits sourcés citent directement les documents récupérés. L’aperçu est généré par l’IA à partir de ces seules sources.',
+      unavailableTitle: 'Synthèse IA indisponible',
+    },
+    search: {
+      placeholder: 'Rechercher actualités, sciences, documentaires...',
+      button: 'Rechercher',
+      clear: 'Effacer',
+      resultsFor: 'Résultats pour',
+      noResults: 'Aucun article ou vidéo ne correspond à votre recherche.',
+    },
+    filters: {
+      allCategories: 'Toutes les rubriques',
+      allReports: 'Tous les articles',
+      verifiedOnly: 'Sources vérifiées',
+      unverifiedOnly: 'Rapports non vérifiés',
+      refresh: 'Actualiser',
+    },
+    verification: {
+      verifiedLabel: 'Source vérifiée',
+      unverifiedLabel: 'Rapport non vérifié',
+      explanationTitle: 'Norme de vérification',
+      verifiedDesc:
+        'Publié par un média public international, une encyclopédie, une agence scientifique ou une revue reconnue.',
+      unverifiedDesc:
+        'Signalement externe en attente de corroboration internationale indépendante.',
+    },
+    sections: {
+      breakingKicker: 'À la une & Dernière heure',
+      topHeadlines: 'Grands titres internationaux',
+      wikipediaNews: 'Wikipédia · Actualités',
+      wikipediaNewsSubtitle: 'Dépêches d’actualité encyclopédiques en direct depuis Wikipédia.',
+      wikipediaFilterAll: 'Toutes les sources',
+      wikipediaFilterOnly: 'Actualités Wikipédia uniquement',
+      latestNews: 'Dernières actualités',
+      trendingStories: 'Tendances',
+      featuredVideos: 'Vidéos éducatives à la une',
+      popularDocumentaries: 'Documentaires populaires',
+      scienceTech: 'Découvertes scientifiques et technologiques',
+      recommendedArticles: 'Articles recommandés',
+      viewAllVideos: 'Ouvrir la vidéothèque',
+      exploreDiscover: 'Explorer l’Atlas',
+    },
+    states: {
+      loadingNews: 'Chargement des dépêches internationales en direct...',
+      loadingVideos: 'Chargement des chaînes éducatives autorisées...',
+      feedUnavailableTitle: 'Flux en direct temporairement indisponible',
+      feedUnavailableDesc:
+        'Les sources d’information internationales ne répondent pas actuellement. KnowledgeBooks ne génère jamais de faux résultats.',
+      partialFeedNotice: 'Certaines sources ont expiré ; affichage des dépêches disponibles.',
+      facebookUnconfiguredNewsNotice:
+        'L’intégration des actualités Facebook est prête sur le serveur mais nécessite FACEBOOK_ACCESS_TOKEN dans les Secrets pour récupérer les publications en direct via Meta Graph API.',
+      retry: 'Réessayer',
+      noArticlesCategory: 'Aucun article dans cette rubrique avec ce filtre.',
+      noVideosCategory: 'Aucune vidéo disponible dans cette catégorie.',
+    },
+    reader: {
+      backToFeed: 'Retour à KnowledgeBooks',
+      publishedOn: 'Publié le',
+      sourceLabel: 'Éditeur d’origine',
+      copyrightNotice:
+        'Pour respecter le droit d’auteur et soutenir le journalisme original, KnowledgeBooks propose un résumé concis et renvoie vers l’éditeur.',
+      readOriginal: 'Lire l’article complet chez l’éditeur',
+      relatedStories: 'À lire également',
+      verificationPanel: 'Évaluation de la source',
+    },
+    videos: {
+      centerTitle: 'Vidéothèque KnowledgeBooks',
+      centerSubtitle: 'Conférences éducatives, vulgarisation scientifique, documentaires et journaux internationaux.',
+      allVideos: 'Toutes les vidéos',
+      education: 'Éducation',
+      documentary: 'Documentaires',
+      science: 'Sciences & Tech',
+      world: 'Monde',
+      watchOnYoutube: 'Regarder sur YouTube',
+      closePlayer: 'Fermer le lecteur',
+      nowPlaying: 'Lecture en cours',
+    },
+    discover: {
+      title: 'Découvrir KnowledgeBooks',
+      subtitle: 'Parcours éditoriaux à travers l’actualité mondiale, la recherche scientifique et le cinéma documentaire.',
+      pillarsTitle: 'Piliers de connaissance',
+      pillarWorldTitle: 'Affaires mondiales',
+      pillarWorldDesc: 'Couverture internationale issue de rédactions publiques en Europe, au Moyen-Orient et dans le monde.',
+      pillarScienceTitle: 'Sciences & Observatoire',
+      pillarScienceDesc: 'Publications d’agences spatiales, laboratoires et journaux scientifiques.',
+      pillarDocsTitle: 'Archives documentaires',
+      pillarDocsDesc: 'Grands formats d’enquête et séries éducatives issus de chaînes autorisées.',
+      sourceDirectoryTitle: 'Répertoire des sources et charte de vérification',
+      sourceDirectoryDesc:
+        'KnowledgeBooks distingue clairement les sources éditoriales vérifiées des rapports non confirmés.',
+      browseTopic: 'Explorer la rubrique',
+    },
+    footer: {
+      mission: 'Découvrir le monde. Tout comprendre. Moteur de recherche mondial et agrégation multilingue.',
+      editorialPolicy: 'Wikipédia · OpenAlex · Open Library · Presse internationale · EN / FR / AR',
+      copyright: 'Plateforme mondiale KnowledgeBooks',
+    },
+  },
+  ar: {
+    tagline: 'اكتشف العالم. افهم كل شيء.',
+    nav: {
+      search: 'بحث',
+      news: 'الأخبار',
+      world: 'أخبار العالم',
+      technology: 'تكنولوجيا',
+      science: 'علوم',
+      sports: 'رياضة',
+      business: 'أعمال واقتصاد',
+      health: 'صحة',
+      entertainment: 'ثقافة وفنون',
+      education: 'تعليم',
+      videos: 'فيديو',
+      discover: 'اكتشف',
+      sections: 'الأقسام',
+    },
+    searchEngine: {
+      heroTitle: 'اكتشف العالم. افهم كل شيء.',
+      heroSubtitle:
+        'محرك بحث معرفي عالمي يجمع مقالات ويكيبيديا، الصحافة الدولية، الأبحاث العلمية المحكمة، الكتب، الصور، والفيديوهات التعليمية في مكان واحد.',
+      placeholder: 'ابحث عن أي موضوع، علوم، أخبار العالم، كتب، فيديو...',
+      searchBtn: 'بحث',
+      clear: 'مسح',
+      recentSearches: 'عمليات البحث الأخيرة',
+      clearHistory: 'مسح السجل',
+      suggestions: 'اقتراحات ويكيبيديا',
+      quickTopicsLabel: 'مواضيع مقترحة:',
+      quickTopics: ['تلسكوب جيمس ويب', 'الحوسبة الكمومية', 'التغير المناخي', 'ابن خلدون', 'الطاقة المتجددة'],
+      categories: {
+        all: 'الكل',
+        news: 'الأخبار',
+        images: 'الصور',
+        videos: 'الفيديو',
+        science: 'العلوم',
+        education: 'التعليم',
+        technology: 'التكنولوجيا',
+        books: 'الكتب',
+      },
+      filters: {
+        advancedFilters: 'تصفية متقدمة',
+        sortBy: 'الترتيب',
+        relevance: 'الأكثر صلة',
+        newest: 'الأحدث',
+        sourceLabel: 'المصدر',
+        allSources: 'جميع المصادر',
+        wikipedia: 'ويكيبيديا',
+        google: 'جوجل',
+        newsSource: 'الأخبار الدولية',
+        facebookSource: 'صفحات فيسبوك',
+        sciencePapers: 'أوراق علمية (OpenAlex)',
+        booksSource: 'الكتب (Open Library)',
+        videosSource: 'الفيديو (YouTube)',
+        imagesSource: 'الصور (Wikimedia)',
+        verifiedOnly: 'المصادر الموثقة فقط',
+      },
+      resultsCount: 'نتيجة',
+      noResultsTitle: 'لم يتم العثور على نتائج مطابقة',
+      noResultsDesc:
+        'جرّب استخدام كلمات بحث أوسع أو الانتقال إلى فئة الكل أو تغيير لغة البحث.',
+      googleUnconfiguredNotice:
+        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من ويكيبيديا وOpenAlex والمكتبة المفتوحة وويكيميديا والأخبار الدولية ويوتيوب.',
+      facebookUnconfiguredNotice:
+        'خلاصة أخبار صفحات فيسبوك غير مفعّلة على الخادم حالياً (تتطلب إضافة FACEBOOK_ACCESS_TOKEN في إعدادات الأسرار على الخادم).',
+      searchingStatus: 'جاري البحث في الفهارس المعرفية العالمية...',
+      paginationPrev: 'السابق',
+      paginationNext: 'التالي',
+      pageLabel: 'صفحة',
+      watchVideo: 'مشاهدة الفيديو',
+      openSource: 'فتح المصدر',
+    },
+    knowledgePanel: {
+      heading: 'لوحة المعرفة',
+      overview: 'نبذة مختصرة',
+      importantFacts: 'حقائق أساسية',
+      readWikipedia: 'اقرأ المقال كاملاً في ويكيبيديا',
+      relatedArticles: 'مقالات ذات صلة',
+      relatedVideos: 'فيديوهات تعليمية ذات صلة',
+      authorizedImages: 'صور مرخصة',
+    },
+    aiAnswer: {
+      title: 'ملخص المعرفة بالذكاء الاصطناعي',
+      loading: 'جاري تلخيص المصادر المسترجعة مع توثيق المراجع...',
+      sourcedFactsHeading: 'حقائق موثقة من المصادر',
+      sourcedFactsBadge: 'مستخلصة مباشرة من المصادر',
+      aiExplanationHeading: 'شرح الذكاء الاصطناعي',
+      aiGeneratedBadge: 'توليف بالذكاء الاصطناعي',
+      citationsHeading: 'المصادر المستشهد بها',
+      disclaimer:
+        'تستند الحقائق أعلاه مباشرة إلى المصادر المسترجعة، بينما يُعد الشرح العام صياغة بالذكاء الاصطناعي بالاعتماد عليها فقط. انقر على أي مرجع للتحقق من الناشر الأصلي.',
+      unavailableTitle: 'ملخص الذكاء الاصطناعي غير متاح',
+    },
+    search: {
+      placeholder: 'ابحث في الأخبار العالمية، العلوم، الوثائقيات...',
+      button: 'بحث',
+      clear: 'مسح',
+      resultsFor: 'نتائج البحث عن',
+      noResults: 'لم يتم العثور على تقارير أو مقاطع فيديو مطابقة.',
+    },
+    filters: {
+      allCategories: 'جميع الأقسام',
+      allReports: 'كل التقارير',
+      verifiedOnly: 'مصادر موثقة',
+      unverifiedOnly: 'تقارير غير مؤكدة',
+      refresh: 'تحديث المصادر',
+    },
+    verification: {
+      verifiedLabel: 'مصدر موثق',
+      unverifiedLabel: 'تقرير غير مؤكد',
+      explanationTitle: 'معيار التحقق من المصادر',
+      verifiedDesc:
+        'صادر عن هيئة إعلامية دولية معتمدة أو موسوعة أو وكالة علمية رسمية تخضع لمعايير التدقيق.',
+      unverifiedDesc:
+        'تقرير خارجي بانتظار التحقق المستقل. يُرجى مراجعة المصدر الأصلي قبل الاستشهاد.',
+    },
+    sections: {
+      breakingKicker: 'عاجل والتغطية الرئيسية',
+      topHeadlines: 'أبرز العناوين الدولية',
+      wikipediaNews: 'ويكيبيديا · في الأخبار',
+      wikipediaNewsSubtitle: 'تحديثات الأحداث الجارية والأخبار الموسوعية الحية مباشرة من ويكيبيديا.',
+      wikipediaFilterAll: 'جميع مصادر الأخبار',
+      wikipediaFilterOnly: 'أخبار ويكيبيديا فقط',
+      latestNews: 'أحدث الأخبار',
+      trendingStories: 'الأكثر تداولاً',
+      featuredVideos: 'فيديوهات تعليمية مختارة',
+      popularDocumentaries: 'أفلام وثائقية رائجة',
+      scienceTech: 'اكتشافات العلوم والتكنولوجيا',
+      recommendedArticles: 'مقالات موصى بها',
+      viewAllVideos: 'فتح مكتبة الفيديو',
+      exploreDiscover: 'استكشاف أطلس المعرفة',
+    },
+    states: {
+      loadingNews: 'جاري جلب التقارير الحية من المصادر الدولية...',
+      loadingVideos: 'جاري تحميل القنوات التعليمية المعتمدة...',
+      feedUnavailableTitle: 'الخلاصات الحية غير متاحة مؤقتاً',
+      feedUnavailableDesc:
+        'تعذر الوصول إلى المصادر الدولية حالياً. منصة KnowledgeBooks لا تنشر نتائج وهمية أبداً. يُرجى المحاولة مجدداً.',
+      partialFeedNotice: 'تعذر الوصول إلى بعض المصادر؛ يتم عرض التقارير المتاحة.',
+      facebookUnconfiguredNewsNotice:
+        'تكامل أخبار صفحات فيسبوك جاهز على الخادم لكنه يتطلب إضافة FACEBOOK_ACCESS_TOKEN في الأسرار (Secrets) لجلب المنشورات الحية عبر Meta Graph API.',
+      retry: 'إعادة المحاولة',
+      noArticlesCategory: 'لا توجد مقالات مطابقة في هذا القسم حالياً.',
+      noVideosCategory: 'لا تتوفر مقاطع فيديو في هذا التصنيف حالياً.',
+    },
+    reader: {
+      backToFeed: 'العودة إلى KnowledgeBooks',
+      publishedOn: 'تاريخ النشر',
+      sourceLabel: 'الناشر الأصلي',
+      copyrightNotice:
+        'احتراماً لحقوق النشر ودعماً للصحافة الأصلية، تعرض KnowledgeBooks ملخصاً موجزاً مع رابط مباشر للمقال الكامل لدى الناشر.',
+      readOriginal: 'اقرأ المقال كاملاً في المصدر الأصلي',
+      relatedStories: 'تغطيات ذات صلة',
+      verificationPanel: 'تقييم الموثوقية',
+    },
+    videos: {
+      centerTitle: 'مركز فيديو KnowledgeBooks',
+      centerSubtitle: 'محاضرات تعليمية، شروحات علمية، أفلام وثائقية، وتقارير إخبارية دولية مرخصة.',
+      allVideos: 'كل الفيديوهات',
+      education: 'تعليم',
+      documentary: 'وثائقيات',
+      science: 'علوم وتقنية',
+      world: 'أخبار العالم',
+      watchOnYoutube: 'المشاهدة على يوتيوب',
+      closePlayer: 'إغلاق المشغل',
+      nowPlaying: 'يعمل الآن',
+    },
+    discover: {
+      title: 'اكتشف KnowledgeBooks',
+      subtitle: 'مسارات معرفية منظمة في الصحافة العالمية، البحث العلمي، والسينما الوثائقية.',
+      pillarsTitle: 'ركائز المعرفة',
+      pillarWorldTitle: 'الشؤون الدولية والسياق العالمي',
+      pillarWorldDesc: 'تغطية عابرة للحدود من هيئات البث العامة والمؤسسات الإعلامية الموثوقة.',
+      pillarScienceTitle: 'المرصد والاكتشافات العلمية',
+      pillarScienceDesc: 'بيانات أولية من وكالات الفضاء ومراكز الأبحاث العالمية.',
+      pillarDocsTitle: 'أرشيف الوثائقيات المعرفية',
+      pillarDocsDesc: 'تحقيقات مرئية وسلاسل تعليمية من قنوات وثائقية معتمدة.',
+      sourceDirectoryTitle: 'دليل المصادر الموثوقة وسياسة التحقق',
+      sourceDirectoryDesc:
+        'تميّز KnowledgeBooks بوضوح بين المصادر التحريرية الموثقة والتقارير غير المؤكدة مع الإحالة المباشرة للناشر.',
+      browseTopic: 'تصفح القسم',
+    },
+    footer: {
+      mission: 'اكتشف العالم. افهم كل شيء. محرك بحث معرفي عالمي وإعلام متعدد اللغات يحيل دائماً للمصادر الأصلية.',
+      editorialPolicy: 'ويكيبيديا · OpenAlex · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
+      copyright: 'منصة KnowledgeBooks العالمية للبحث والمعرفة',
+    },
+  },
+};

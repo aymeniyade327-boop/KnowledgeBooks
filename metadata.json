@@ -1,0 +1,6 @@
+{
+  "name": "KnowledgeBooks",
+  "description": "Discover the world. Understand everything. An international news, educational media, documentary, and science knowledge platform in English, French, and Arabic.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
