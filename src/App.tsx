@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Menu, ShieldCheck, X } from 'lucide-react';
+import { ChevronDown, Loader2, LogOut, Menu, ShieldCheck, User as UserIcon, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   AiAnswerData,
@@ -20,7 +20,12 @@ import type {
   VideoItem,
 } from './types.ts';
 import { TRANSLATIONS } from './i18n.ts';
+import { AuthProvider, useAuth } from './contexts/AuthContext.tsx';
+import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import { KnowledgeBooksLogo } from './components/KnowledgeBooksLogo.tsx';
+import { LoginModal } from './components/LoginModal.tsx';
+import { UserMenu } from './components/UserMenu.tsx';
+import { ProfileModal } from './components/ProfileModal.tsx';
 import { SearchHomeHero } from './components/SearchHomeHero.tsx';
 import { SearchBar } from './components/SearchBar.tsx';
 import { SearchResultsView } from './components/SearchResultsView.tsx';
@@ -49,7 +54,32 @@ function loadSavedHistory(): string[] {
 
 export default function App() {
   const [lang, setLang] = useState<Language>('en');
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  }, [lang]);
+
+  return (
+    <ErrorBoundary>
+      <AuthProvider lang={lang}>
+        <KnowledgeBooksShell lang={lang} setLang={setLang} />
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}
+
+function KnowledgeBooksShell({
+  lang,
+  setLang,
+}: {
+  lang: Language;
+  setLang: React.Dispatch<React.SetStateAction<Language>>;
+}) {
+  const { user, authReady, signingIn, offline, authErrorKey, signInWithGoogle, signOutUser } =
+    useAuth();
   const [view, setView] = useState<PageView>('home');
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
 
   // Search engine state
   const [searchInput, setSearchInput] = useState('');
@@ -101,11 +131,6 @@ export default function App() {
   const [newsSearchError, setNewsSearchError] = useState<string | null>(null);
 
   const t = TRANSLATIONS[lang];
-
-  useEffect(() => {
-    document.documentElement.lang = lang;
-    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-  }, [lang]);
 
   useEffect(() => {
     try {
@@ -173,16 +198,19 @@ export default function App() {
   }, [lang, t.states.feedUnavailableDesc]);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     loadCategories();
-  }, [loadCategories]);
+  }, [authReady, user, loadCategories]);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     loadNews();
-  }, [loadNews]);
+  }, [authReady, user, loadNews]);
 
   useEffect(() => {
+    if (!authReady || !user) return;
     loadVideos();
-  }, [loadVideos]);
+  }, [authReady, user, loadVideos]);
 
   const executeSearch = useCallback(
     async (opts: {
@@ -487,6 +515,43 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  async function handleSignOut() {
+    setProfileModalOpen(false);
+    setMobileMenuOpen(false);
+    setSectionsMenuOpen(false);
+    setSelectedArticle(null);
+    setView('home');
+    await signOutUser();
+  }
+
+  // Strict Auth Readiness Gate — never flash or expose protected content before Firebase verifies session
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#0A1628] text-white flex flex-col items-center justify-center p-6 gap-5">
+        <KnowledgeBooksLogo variant="light" />
+        <div className="inline-flex items-center gap-2.5 text-sm text-slate-300">
+          <Loader2 className="w-4 h-4 animate-spin text-blue-400" aria-hidden="true" />
+          <span>{t.auth.checkingSession}</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Strict Non-Bypassable Login Gate — unauthenticated users cannot dismiss modal or view protected content
+  if (!user) {
+    return (
+      <LoginModal
+        lang={lang}
+        onChangeLang={setLang}
+        t={t}
+        signingIn={signingIn}
+        offline={offline}
+        authErrorKey={authErrorKey}
+        onGoogleSignIn={() => void signInWithGoogle(lang)}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#0A1628]">
       {/* Clean 3-Zone Top Bar (NO Admin or Login buttons) */}
@@ -626,6 +691,13 @@ export default function App() {
               ))}
             </div>
 
+            <UserMenu
+              user={user}
+              t={t}
+              onOpenProfile={() => setProfileModalOpen(true)}
+              onSignOut={() => void handleSignOut()}
+            />
+
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -640,6 +712,35 @@ export default function App() {
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
           <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
+            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-[#0A1628] truncate">
+                  {user.displayName || user.email}
+                </p>
+                <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setProfileModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-[#0A1628]"
+                >
+                  <UserIcon className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+                  <span>{t.auth.profileBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-200 text-xs font-semibold text-red-700"
+                >
+                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{t.auth.signOutBtn}</span>
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -1062,6 +1163,16 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {profileModalOpen && (
+        <ProfileModal
+          user={user}
+          lang={lang}
+          t={t}
+          onClose={() => setProfileModalOpen(false)}
+          onSignOut={() => void handleSignOut()}
+        />
+      )}
     </div>
   );
 }

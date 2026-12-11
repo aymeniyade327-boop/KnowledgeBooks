@@ -220,6 +220,30 @@ export interface TranslationDictionary {
     editorialPolicy: string;
     copyright: string;
   };
+  auth: {
+    welcomeTitle: string;
+    welcomeSubtitle: string;
+    continueWithGoogle: string;
+    signingIn: string;
+    checkingSession: string;
+    protectedNotice: string;
+    profileBtn: string;
+    signOutBtn: string;
+    profileTitle: string;
+    accountDetails: string;
+    providerLabel: string;
+    emailVerifiedLabel: string;
+    verifiedYes: string;
+    verifiedNo: string;
+    languageLabel: string;
+    closeBtn: string;
+    offlineError: string;
+    popupClosedError: string;
+    popupBlockedError: string;
+    unauthorizedDomainError: string;
+    notConfiguredError: string;
+    genericAuthError: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
@@ -456,6 +480,30 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       editorialPolicy: 'Wikipedia · OpenAlex · Open Library · International Press · EN / FR / AR',
       copyright: 'KnowledgeBooks Global Search & Media Platform',
     },
+    auth: {
+      welcomeTitle: 'Welcome to KnowledgeBooks',
+      welcomeSubtitle: 'Discover the world. Understand everything. Sign in with your Google account to access verified news, global research, and documentaries.',
+      continueWithGoogle: 'Continue with Google',
+      signingIn: 'Signing in with Google...',
+      checkingSession: 'Verifying session...',
+      protectedNotice: 'Protected platform · Sign in required to browse KnowledgeBooks',
+      profileBtn: 'Profile',
+      signOutBtn: 'Sign Out',
+      profileTitle: 'Account Profile',
+      accountDetails: 'Signed in via Google Authentication',
+      providerLabel: 'Authentication Provider',
+      emailVerifiedLabel: 'Email Status',
+      verifiedYes: 'Verified Account',
+      verifiedNo: 'Pending Verification',
+      languageLabel: 'Interface Language',
+      closeBtn: 'Close',
+      offlineError: 'You appear to be offline. Please check your internet connection and try again.',
+      popupClosedError: 'Google account selection was cancelled before completion. Click Continue with Google to try again.',
+      popupBlockedError: 'Pop-up window was blocked by your browser. Please allow pop-ups for this site and try again.',
+      unauthorizedDomainError: 'This domain is not yet authorized in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.',
+      notConfiguredError: 'Firebase Authentication is not configured yet. Please add your VITE_FIREBASE_* environment variables.',
+      genericAuthError: 'Unable to complete Google sign-in right now. Please try again.',
+    },
   },
   fr: {
     tagline: 'Découvrir le monde. Tout comprendre.',
@@ -690,6 +738,30 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       editorialPolicy: 'Wikipédia · OpenAlex · Open Library · Presse internationale · EN / FR / AR',
       copyright: 'Plateforme mondiale KnowledgeBooks',
     },
+    auth: {
+      welcomeTitle: 'Welcome to KnowledgeBooks',
+      welcomeSubtitle: 'Découvrir le monde. Tout comprendre. Connectez-vous avec votre compte Google pour accéder aux actualités vérifiées, aux recherches et aux documentaires.',
+      continueWithGoogle: 'Continue with Google',
+      signingIn: 'Connexion avec Google en cours...',
+      checkingSession: 'Vérification de la session...',
+      protectedNotice: 'Plateforme protégée · Connexion requise pour accéder à KnowledgeBooks',
+      profileBtn: 'Profile',
+      signOutBtn: 'Sign Out',
+      profileTitle: 'Profil du compte',
+      accountDetails: 'Connecté via Google Authentication',
+      providerLabel: 'Fournisseur d’authentification',
+      emailVerifiedLabel: 'Statut de l’e-mail',
+      verifiedYes: 'Compte vérifié',
+      verifiedNo: 'Vérification en attente',
+      languageLabel: 'Langue de l’interface',
+      closeBtn: 'Fermer',
+      offlineError: 'Vous semblez être hors ligne. Vérifiez votre connexion Internet et réessayez.',
+      popupClosedError: 'La fenêtre de sélection Google a été fermée avant la fin. Cliquez sur Continue with Google pour réessayer.',
+      popupBlockedError: 'La fenêtre contextuelle a été bloquée par votre navigateur. Veuillez autoriser les pop-ups pour ce site.',
+      unauthorizedDomainError: 'Ce domaine n’est pas encore autorisé dans Firebase Authentication. Ajoutez-le dans Firebase Console -> Authentication -> Settings -> Authorized domains.',
+      notConfiguredError: 'Firebase Authentication n’est pas encore configuré. Veuillez définir les variables d’environnement VITE_FIREBASE_*.',
+      genericAuthError: 'Impossible de finaliser la connexion Google pour le moment. Veuillez réessayer.',
+    },
   },
   ar: {
     tagline: 'اكتشف العالم. افهم كل شيء.',
@@ -923,6 +995,30 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       mission: 'اكتشف العالم. افهم كل شيء. محرك بحث معرفي عالمي وإعلام متعدد اللغات يحيل دائماً للمصادر الأصلية.',
       editorialPolicy: 'ويكيبيديا · OpenAlex · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
       copyright: 'منصة KnowledgeBooks العالمية للبحث والمعرفة',
+    },
+    auth: {
+      welcomeTitle: 'Welcome to KnowledgeBooks',
+      welcomeSubtitle: 'اكتشف العالم. افهم كل شيء. سجّل الدخول بحساب Google للوصول إلى الأخبار الموثوقة والأبحاث العالمية والأفلام الوثائقية.',
+      continueWithGoogle: 'Continue with Google',
+      signingIn: 'جاري تسجيل الدخول عبر Google...',
+      checkingSession: 'جاري التحقق من الجلسة...',
+      protectedNotice: 'محتوى محمي · يجب تسجيل الدخول للوصول إلى منصة KnowledgeBooks',
+      profileBtn: 'Profile',
+      signOutBtn: 'Sign Out',
+      profileTitle: 'الملف الشخصي',
+      accountDetails: 'تم تسجيل الدخول عبر مصادقة Google',
+      providerLabel: 'مزوّد المصادقة',
+      emailVerifiedLabel: 'حالة البريد الإلكتروني',
+      verifiedYes: 'حساب موثّق',
+      verifiedNo: 'بانتظار التوثيق',
+      languageLabel: 'لغة الواجهة',
+      closeBtn: 'إغلاق',
+      offlineError: 'يبدو أنك غير متصل بالإنترنت. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
+      popupClosedError: 'تم إغلاق نافذة اختيار حساب Google قبل إتمام الدخول. اضغط على Continue with Google للمحاولة مجدداً.',
+      popupBlockedError: 'تم حظر النافذة المنبثقة من قِبل المتصفح. يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة.',
+      unauthorizedDomainError: 'هذا النطاق غير مصرح به بعد في Firebase Authentication. أضفه في Firebase Console -> Authentication -> Settings -> Authorized domains.',
+      notConfiguredError: 'لم يتم إعداد Firebase Authentication بعد. يرجى إضافة متغيرات البيئة VITE_FIREBASE_* المطلوبة.',
+      genericAuthError: 'تعذّر إتمام تسجيل الدخول عبر Google حالياً. يرجى المحاولة مرة أخرى.',
     },
   },
 };
