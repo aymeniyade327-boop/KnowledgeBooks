@@ -8,7 +8,7 @@ import {
   RefreshCw,
   Search,
 } from 'lucide-react';
-import type { CategoryItem, FacebookFeedStatus, Language, NewsArticle, VideoItem } from '../types.ts';
+import type { CategoryItem, Language, NewsArticle, VideoItem } from '../types.ts';
 import type { TranslationDictionary } from '../i18n.ts';
 import { formatRelativeTime, getCategoryLabel } from '../utils/formatters.ts';
 import { ArticleCard } from './ArticleCard.tsx';
@@ -27,10 +27,6 @@ interface HomepageSectionsProps {
   loadingVideos: boolean;
   newsStatus: 'ok' | 'partial' | 'unavailable';
   newsError: string | null;
-  facebookStatus?: FacebookFeedStatus;
-  wikiOnly?: boolean;
-  onWikiOnlyChange?: (val: boolean) => void;
-  onOpenWikipediaNews?: () => void;
   onRetryNews: () => void;
   onSelectArticle: (article: NewsArticle) => void;
   onSelectVideo: (video: VideoItem) => void;
@@ -52,10 +48,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
   loadingVideos,
   newsStatus,
   newsError,
-  facebookStatus,
-  wikiOnly = false,
-  onWikiOnlyChange,
-  onOpenWikipediaNews,
   onRetryNews,
   onSelectArticle,
   onSelectVideo,
@@ -69,13 +61,12 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
   const wikipediaNewsArticles = articles.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
 
   // Filtered Category or Search View
-  if (wikiOnly || activeCategory !== 'all' || searchQuery.trim().length > 0) {
-    const activeCatLabel = wikiOnly
-      ? t.sections.wikipediaNews
-      : activeCategory === 'all'
+  if (activeCategory !== 'all' || searchQuery.trim().length > 0) {
+    const activeCatLabel =
+      activeCategory === 'all'
         ? t.filters.allCategories
         : getCategoryLabel(activeCategory, categories, lang);
-    const displayedArticles = wikiOnly ? wikipediaNewsArticles : articles;
+    const displayedArticles = articles;
 
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -114,28 +105,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 </button>
               </form>
             )}
-            {onWikiOnlyChange && (
-              <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs">
-                <button
-                  type="button"
-                  onClick={() => onWikiOnlyChange(false)}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
-                    !wikiOnly ? 'bg-[#0A1628] text-white' : 'text-slate-600 hover:text-[#0A1628]'
-                  }`}
-                >
-                  {t.sections.wikipediaFilterAll}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onWikiOnlyChange(true)}
-                  className={`px-3 py-1.5 rounded-md font-semibold transition-colors ${
-                    wikiOnly ? 'bg-[#1D4ED8] text-white' : 'text-slate-600 hover:text-[#0A1628]'
-                  }`}
-                >
-                  {t.sections.wikipediaFilterOnly}
-                </button>
-              </div>
-            )}
             <p className="font-mono-tabular text-xs text-slate-500">
               {displayedArticles.length}{' '}
               {displayedArticles.length === 1 ? t.sections.reportSingular : t.sections.reportPlural}
@@ -153,14 +122,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
             >
               {t.states.retry}
             </button>
-          </div>
-        )}
-
-        {facebookStatus && facebookStatus.status !== 'ok' && (
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-            {facebookStatus.status === 'unconfigured'
-              ? t.states.facebookUnconfiguredNewsNotice
-              : facebookStatus.message}
           </div>
         )}
 
@@ -250,28 +211,19 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
 
   return (
     <div className="space-y-16 pb-16">
-      {/* Status Banner if partial or Facebook unconfigured */}
-      {(newsStatus === 'partial' || (facebookStatus && facebookStatus.status !== 'ok')) && (
+      {/* Status Banner if partial */}
+      {newsStatus === 'partial' && (
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-2">
-          {newsStatus === 'partial' && (
-            <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs text-[#0A1628] flex items-center justify-between gap-3">
-              <span>{t.states.partialFeedNotice}</span>
-              <button
-                type="button"
-                onClick={onRetryNews}
-                className="font-semibold text-[#1D4ED8] hover:underline shrink-0"
-              >
-                {t.states.retry}
-              </button>
-            </div>
-          )}
-          {facebookStatus && facebookStatus.status !== 'ok' && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
-              {facebookStatus.status === 'unconfigured'
-                ? t.states.facebookUnconfiguredNewsNotice
-                : facebookStatus.message}
-            </div>
-          )}
+          <div className="rounded-lg border border-blue-200 bg-blue-50/70 px-4 py-2.5 text-xs text-[#0A1628] flex items-center justify-between gap-3">
+            <span>{t.states.partialFeedNotice}</span>
+            <button
+              type="button"
+              onClick={onRetryNews}
+              className="font-semibold text-[#1D4ED8] hover:underline shrink-0"
+            >
+              {t.states.retry}
+            </button>
+          </div>
         </div>
       )}
 
@@ -470,17 +422,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
               </h2>
               <p className="text-xs text-slate-600">{t.sections.wikipediaNewsSubtitle}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (onOpenWikipediaNews) onOpenWikipediaNews();
-                else onSelectCategory('world');
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4ED8] hover:underline whitespace-nowrap shrink-0"
-            >
-              <span>{t.sections.wikipediaFilterOnly}</span>
-              <ArrowIcon className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {wikipediaNewsArticles.slice(0, 4).map((article) => (

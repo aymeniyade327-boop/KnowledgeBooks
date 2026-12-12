@@ -100,7 +100,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </div>
             <div className="py-3 flex items-center justify-between gap-3">
               <dt className="text-slate-500">{t.auth.languageLabel}</dt>
-              <dd className="font-semibold text-[#0A1628] uppercase">{lang}</dd>
+              <dd className="font-semibold text-[#0A1628]">{t.languageName}</dd>
             </div>
           </dl>
 

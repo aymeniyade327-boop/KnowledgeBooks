@@ -1,4 +1,5 @@
 import type {
+  Language,
   NewsSearchLangScope,
   NewsSearchSourceFilter,
   SortOrder,
@@ -16,6 +17,11 @@ import { runAllNewsSearch } from '../../server/news-search.ts';
 function parseLangScope(val: string | null): NewsSearchLangScope {
   if (val === 'en' || val === 'fr' || val === 'ar') return val;
   return 'all';
+}
+
+function parseUiLang(val: string | null): Language | undefined {
+  if (val === 'en' || val === 'fr' || val === 'ar') return val;
+  return undefined;
 }
 
 function parseNewsSource(val: string | null): NewsSearchSourceFilter {
@@ -37,6 +43,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const params = getSearchParams(req);
     const query = (params.get('q') ?? '').trim().slice(0, 160);
     const langScope = parseLangScope(params.get('lang'));
+    const uiLang = parseUiLang(params.get('uiLang'));
     const category = (params.get('category') ?? 'all').slice(0, 48);
     const sourceFilter = parseNewsSource(params.get('source'));
     const verification = parseVerification(params.get('verification'));
@@ -46,6 +53,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const payload = await runAllNewsSearch({
       query,
       langScope,
+      uiLang,
       category,
       sourceFilter,
       verification,

@@ -35,6 +35,8 @@ const TRUSTED_PRESS_DOMAINS = [
   'sciencedaily.com',
   'theconversation.com',
   'futura-sciences.com',
+  'natgeotv.com',
+  'nationalgeographic.com',
 ];
 
 function isTrustedPressDomain(domain: string): boolean {
@@ -67,6 +69,7 @@ function scoreArticleRelevance(article: NewsArticle, query: string): number {
 export async function runAllNewsSearch(params: {
   query: string;
   langScope: NewsSearchLangScope;
+  uiLang?: Language;
   category: string;
   sourceFilter: NewsSearchSourceFilter;
   verification: 'all' | VerificationStatus;
@@ -75,7 +78,8 @@ export async function runAllNewsSearch(params: {
   pageSize: number;
 }): Promise<NewsSearchResponse> {
   const startedAt = Date.now();
-  const { query, langScope, category, sourceFilter, verification, sort, page, pageSize } = params;
+  const { query, langScope, uiLang, category, sourceFilter, verification, sort, page, pageSize } = params;
+  const activeUiLang: Language = uiLang ?? (langScope === 'all' ? 'en' : langScope);
   const q = query.trim();
 
   const targetLangs: Language[] = langScope === 'all' ? ['en', 'fr', 'ar'] : [langScope];
@@ -129,11 +133,18 @@ export async function runAllNewsSearch(params: {
     }
   }
 
+  const googleNewsLabel =
+    activeUiLang === 'fr'
+      ? 'Google Actualités'
+      : activeUiLang === 'ar'
+        ? 'أخبار جوجل'
+        : 'Google News';
+
   for (const gBlock of googleNewsPerLang) {
     if (gBlock.items.length > 0) anySuccess = true;
     for (const item of gBlock.items) {
       const trusted = isTrustedPressDomain(item.domain);
-      sourcesChecked.add('Google News');
+      sourcesChecked.add(googleNewsLabel);
       combined.push({
         id: item.id,
         title: item.title,
@@ -147,8 +158,16 @@ export async function runAllNewsSearch(params: {
         publishedAt: item.publishedAt || new Date().toISOString(),
         verificationStatus: trusted ? 'verified' : 'unverified',
         verificationReason: trusted
-          ? 'Published by an established international news organization.'
-          : 'External news wire dispatch via Google News — inspect primary publisher before citing.',
+          ? gBlock.lang === 'fr'
+            ? 'Publié par un média d’information international reconnu.'
+            : gBlock.lang === 'ar'
+              ? 'صادر عن مؤسسة إخبارية دولية معتمدة.'
+              : 'Published by an established international news organization.'
+          : gBlock.lang === 'fr'
+            ? 'Dépêche externe via Google Actualités — vérifiez l’éditeur d’origine avant de citer.'
+            : gBlock.lang === 'ar'
+              ? 'خبر خارجي عبر أخبار جوجل — يُرجى مراجعة الناشر الأصلي قبل الاستشهاد.'
+              : 'External news wire dispatch via Google News — inspect primary publisher before citing.',
       });
     }
   }
@@ -177,7 +196,12 @@ export async function runAllNewsSearch(params: {
         imageUrl: item.imageUrl,
         publishedAt: item.publishedAt || new Date().toISOString(),
         verificationStatus: 'verified',
-        verificationReason: 'Published on Wikinews under editorial review.',
+        verificationReason:
+          wnBlock.lang === 'fr'
+            ? 'Publié sur Wikinews sous révision éditoriale.'
+            : wnBlock.lang === 'ar'
+              ? 'منشور في ويكي الأخبار وفق المراجعة التحريرية.'
+              : 'Published on Wikinews under editorial review.',
       });
     }
   }
@@ -225,11 +249,37 @@ export async function runAllNewsSearch(params: {
     return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
   });
 
-  const totalResults = filtered.length;
+  // When browsing All News Sources without an explicit newest-only filter, surface Wikipedia News on page 1 alongside press
+  let ordered = filtered;
+  if (sourceFilter === 'all' && !q && sort === 'relevance') {
+    const wikiItems = filtered.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
+    const otherItems = filtered.filter((a) => !a.sourceDomain.endsWith('wikipedia.org'));
+    if (wikiItems.length > 0 && otherItems.length > 0) {
+      const promoted = wikiItems.slice(0, 3);
+      const restWiki = wikiItems.slice(3);
+      const merged: NewsArticle[] = [];
+      const slots = new Set([2, 6, 10]);
+      let oi = 0;
+      let wi = 0;
+      while (oi < otherItems.length || wi < promoted.length) {
+        if (wi < promoted.length && (slots.has(merged.length) || oi >= otherItems.length)) {
+          merged.push(promoted[wi++]);
+        } else if (oi < otherItems.length) {
+          merged.push(otherItems[oi++]);
+        }
+      }
+      if (restWiki.length > 0) {
+        merged.push(...restWiki);
+      }
+      ordered = merged;
+    }
+  }
+
+  const totalResults = ordered.length;
   const totalPages = Math.max(1, Math.ceil(totalResults / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIdx = (safePage - 1) * pageSize;
-  const pagedArticles = filtered.slice(startIdx, startIdx + pageSize);
+  const pagedArticles = ordered.slice(startIdx, startIdx + pageSize);
 
   return {
     query: q,

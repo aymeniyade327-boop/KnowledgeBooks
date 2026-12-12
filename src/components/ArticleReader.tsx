@@ -139,10 +139,11 @@ export const ArticleReader: React.FC<ArticleReaderProps> = ({
                 : t.verification.unverifiedLabel}
             </p>
             <p className="text-xs text-slate-700 leading-relaxed">
-              {article.verificationReason ||
-                (article.verificationStatus === 'verified'
+              {article.language === lang && article.verificationReason
+                ? article.verificationReason
+                : article.verificationStatus === 'verified'
                   ? t.verification.verifiedDesc
-                  : t.verification.unverifiedDesc)}
+                  : t.verification.unverifiedDesc}
             </p>
           </div>
 

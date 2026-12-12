@@ -237,7 +237,7 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-xs font-medium text-[#1D4ED8] hover:underline shrink-0"
                   >
-                    <span>YouTube</span>
+                    <span>{t.videos.youtubeShort}</span>
                     <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </a>
                 </div>

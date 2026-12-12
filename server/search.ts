@@ -375,7 +375,10 @@ async function fetchWikimediaImages(query: string, lang: Language): Promise<Sear
         description: desc,
         url: pageUrl,
         domain: 'commons.wikimedia.org',
-        sourceName: `Wikimedia Commons · ${license}`,
+        sourceName:
+          lang === 'ar'
+            ? `ويكيميديا كومنز · ${license}`
+            : `Wikimedia Commons · ${license}`,
         sourceKind: 'wikimedia',
         category: 'images',
         imageUrl: imgUrl,
@@ -405,7 +408,12 @@ async function fetchGoogleCustomSearch(
   if (!apiKey || !cx) {
     return {
       status: 'unconfigured',
-      message: 'Google Programmable Search Engine is not configured on this server.',
+      message:
+        lang === 'fr'
+          ? 'Google Programmable Search Engine n’est pas configuré sur ce serveur.'
+          : lang === 'ar'
+            ? 'محرك بحث جوجل المخصص غير مفعّل على الخادم حالياً.'
+            : 'Google Programmable Search Engine is not configured on this server.',
       results: [],
     };
   }
@@ -440,7 +448,12 @@ async function fetchGoogleCustomSearch(
     if (!res.ok) {
       return {
         status: 'error',
-        message: `Google Programmable Search returned HTTP ${res.status}.`,
+        message:
+          lang === 'fr'
+            ? `Google Programmable Search a renvoyé le code HTTP ${res.status}.`
+            : lang === 'ar'
+              ? `أرجع بحث جوجل المخصص رمز الحالة HTTP ${res.status}.`
+              : `Google Programmable Search returned HTTP ${res.status}.`,
         results: [],
       };
     }
@@ -475,7 +488,12 @@ async function fetchGoogleCustomSearch(
           description,
           url: safeUrl,
           domain,
-          sourceName: `Google Search · ${domain}`,
+          sourceName:
+            lang === 'ar'
+              ? `بحث جوجل · ${domain}`
+              : lang === 'fr'
+                ? `Recherche Google · ${domain}`
+                : `Google Search · ${domain}`,
           sourceKind: 'google',
           category,
           imageUrl,
@@ -488,7 +506,12 @@ async function fetchGoogleCustomSearch(
   } catch {
     return {
       status: 'error',
-      message: 'Google Programmable Search request timed out.',
+      message:
+        lang === 'fr'
+          ? 'La requête Google Programmable Search a expiré.'
+          : lang === 'ar'
+            ? 'انتهت مهلة طلب بحث جوجل المخصص.'
+            : 'Google Programmable Search request timed out.',
       results: [],
     };
   } finally {
@@ -644,7 +667,7 @@ async function fetchOpenLibraryBooks(
           description: cleanSnippet(desc, 220),
           url: bookUrl,
           domain: 'openlibrary.org',
-          sourceName: 'Open Library',
+          sourceName: lang === 'ar' ? 'المكتبة المفتوحة' : 'Open Library',
           sourceKind: 'openlibrary',
           category: 'books',
           imageUrl: coverUrl,
@@ -706,12 +729,18 @@ export async function fetchGoogleNewsRssSearch(
       if (!rawTitle || !link) continue;
 
       const sourceObj = entry.source as Record<string, unknown> | string | undefined;
+      const defaultNewsName =
+        lang === 'fr'
+          ? 'Actualités internationales'
+          : lang === 'ar'
+            ? 'أخبار دولية'
+            : 'International News';
       const sourceName =
         typeof sourceObj === 'string'
           ? sourceObj
           : sourceObj && typeof sourceObj['#text'] === 'string'
             ? sourceObj['#text']
-            : 'International News';
+            : defaultNewsName;
       const sourceUrlAttr =
         sourceObj && typeof sourceObj === 'object' && typeof sourceObj['@_url'] === 'string'
           ? sourceObj['@_url']
@@ -798,7 +827,12 @@ export async function fetchWikinewsSearch(
         description,
         url: pageUrl,
         domain: `${lang}.wikinews.org`,
-        sourceName: `Wikinews (${lang.toUpperCase()})`,
+        sourceName:
+          lang === 'fr'
+            ? 'Wikinews (FR)'
+            : lang === 'ar'
+              ? 'ويكي الأخبار (العربية)'
+              : 'Wikinews (EN)',
         sourceKind: 'news',
         category: 'news',
         imageUrl: null,
@@ -883,7 +917,7 @@ export async function runGlobalSearch(params: {
       shouldFacebook
         ? fetchFacebookPageNews(lang, q)
         : Promise.resolve({ status: 'unconfigured' as const, message: undefined as string | undefined, articles: [] }),
-      sourceFilter === 'wikipedia' && (category === 'all' || category === 'news')
+      (sourceFilter === 'all' || sourceFilter === 'wikipedia') && (category === 'all' || category === 'news')
         ? fetchWikipediaNews(lang, q)
         : Promise.resolve({ status: 'ok' as const, articles: [] }),
       shouldNews ? fetchGoogleNewsRssSearch(q, lang) : Promise.resolve([]),
@@ -947,7 +981,7 @@ export async function runGlobalSearch(params: {
     description: v.description,
     url: v.sourceUrl,
     domain: 'youtube.com',
-    sourceName: `YouTube · ${v.channelName}`,
+    sourceName: lang === 'ar' ? `يوتيوب · ${v.channelName}` : `YouTube · ${v.channelName}`,
     sourceKind: 'youtube',
     category: 'videos',
     imageUrl: v.thumbnailUrl,
@@ -990,7 +1024,7 @@ export async function runGlobalSearch(params: {
   } else if (category === 'books') {
     pool = [...booksRes.results, ...googleRes.results];
   } else if (category === 'news') {
-    pool = [...newsMapped, ...facebookMapped, ...googleRes.results];
+    pool = [...newsMapped, ...wikiNewsForWikiFilter, ...facebookMapped, ...googleRes.results];
   } else if (category === 'science' || category === 'technology' || category === 'education') {
     pool = [
       ...wikiRes.results,

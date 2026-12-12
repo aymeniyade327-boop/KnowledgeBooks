@@ -1,8 +1,13 @@
 import type { Language } from './types.ts';
 
 export interface TranslationDictionary {
+  documentTitle: string;
+  languageName: string;
   tagline: string;
   nav: {
+    homeAria: string;
+    menuAria: string;
+    languageAria: string;
     search: string;
     news: string;
     world: string;
@@ -63,7 +68,10 @@ export interface TranslationDictionary {
     searchingStatus: string;
     paginationPrev: string;
     paginationNext: string;
+    paginationAria: string;
     pageLabel: string;
+    msUnit: string;
+    secUnit: string;
     watchVideo: string;
     openSource: string;
     sourceShortNames: {
@@ -190,7 +198,6 @@ export interface TranslationDictionary {
     feedUnavailableTitle: string;
     feedUnavailableDesc: string;
     partialFeedNotice: string;
-    facebookUnconfiguredNewsNotice: string;
     retry: string;
     noArticlesCategory: string;
     noVideosCategory: string;
@@ -214,6 +221,7 @@ export interface TranslationDictionary {
     science: string;
     world: string;
     watchOnYoutube: string;
+    youtubeShort: string;
     closePlayer: string;
     nowPlaying: string;
   };
@@ -265,12 +273,21 @@ export interface TranslationDictionary {
     fallbackReader: string;
     genericAuthError: string;
   };
+  errorBoundary: {
+    message: string;
+    reload: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
   en: {
+    documentTitle: 'KnowledgeBooks — Discover the world. Understand everything.',
+    languageName: 'English',
     tagline: 'Discover the world. Understand everything.',
     nav: {
+      homeAria: 'KnowledgeBooks Home',
+      menuAria: 'Menu',
+      languageAria: 'Language',
       search: 'Search',
       news: 'News',
       world: 'World News',
@@ -335,7 +352,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       searchingStatus: 'Searching global knowledge indexes...',
       paginationPrev: 'Previous',
       paginationNext: 'Next',
+      paginationAria: 'Pagination',
       pageLabel: 'Page',
+      msUnit: 'ms',
+      secUnit: 's',
       watchVideo: 'Watch Video',
       openSource: 'Open Source',
       sourceShortNames: {
@@ -468,8 +488,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       feedUnavailableDesc:
         'Upstream international feeds could not be reached right now. KnowledgeBooks never displays fabricated results. Please retry shortly.',
       partialFeedNotice: 'Some upstream sources timed out; showing available dispatches.',
-      facebookUnconfiguredNewsNotice:
-        'Facebook Page news integration is ready on the server but requires FACEBOOK_ACCESS_TOKEN in Secrets to retrieve live Meta Graph API posts.',
       retry: 'Retry',
       noArticlesCategory: 'No articles matched this category and filter.',
       noVideosCategory: 'No videos available in this category right now.',
@@ -494,6 +512,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       science: 'Science & Tech',
       world: 'World News',
       watchOnYoutube: 'Watch on YouTube',
+      youtubeShort: 'YouTube',
       closePlayer: 'Close Player',
       nowPlaying: 'Now Playing',
     },
@@ -546,10 +565,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       fallbackReader: 'Reader',
       genericAuthError: 'Unable to complete Google sign-in right now. Please try again.',
     },
+    errorBoundary: {
+      message: 'Something went wrong while loading this view. Please reload the page to continue.',
+      reload: 'Reload',
+    },
   },
   fr: {
+    documentTitle: 'KnowledgeBooks — Découvrir le monde. Tout comprendre.',
+    languageName: 'Français',
     tagline: 'Découvrir le monde. Tout comprendre.',
     nav: {
+      homeAria: 'Accueil KnowledgeBooks',
+      menuAria: 'Menu',
+      languageAria: 'Langue',
       search: 'Recherche',
       news: 'Actualités',
       world: 'Monde',
@@ -614,7 +642,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       searchingStatus: 'Recherche dans les index mondiaux...',
       paginationPrev: 'Précédent',
       paginationNext: 'Suivant',
+      paginationAria: 'Pagination',
       pageLabel: 'Page',
+      msUnit: 'ms',
+      secUnit: 's',
       watchVideo: 'Regarder',
       openSource: 'Ouvrir la source',
       sourceShortNames: {
@@ -747,8 +778,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       feedUnavailableDesc:
         'Les sources d’information internationales ne répondent pas actuellement. KnowledgeBooks ne génère jamais de faux résultats.',
       partialFeedNotice: 'Certaines sources ont expiré ; affichage des dépêches disponibles.',
-      facebookUnconfiguredNewsNotice:
-        'L’intégration des actualités Facebook est prête sur le serveur mais nécessite FACEBOOK_ACCESS_TOKEN dans les Secrets pour récupérer les publications en direct via Meta Graph API.',
       retry: 'Réessayer',
       noArticlesCategory: 'Aucun article dans cette rubrique avec ce filtre.',
       noVideosCategory: 'Aucune vidéo disponible dans cette catégorie.',
@@ -773,6 +802,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       science: 'Sciences & Tech',
       world: 'Monde',
       watchOnYoutube: 'Regarder sur YouTube',
+      youtubeShort: 'YouTube',
       closePlayer: 'Fermer le lecteur',
       nowPlaying: 'Lecture en cours',
     },
@@ -825,10 +855,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       fallbackReader: 'Lecteur',
       genericAuthError: 'Impossible de finaliser la connexion Google pour le moment. Veuillez réessayer.',
     },
+    errorBoundary: {
+      message: 'Une erreur est survenue lors du chargement de cette vue. Veuillez recharger la page pour continuer.',
+      reload: 'Recharger',
+    },
   },
   ar: {
+    documentTitle: 'KnowledgeBooks — اكتشف العالم. افهم كل شيء.',
+    languageName: 'العربية',
     tagline: 'اكتشف العالم. افهم كل شيء.',
     nav: {
+      homeAria: 'الصفحة الرئيسية لـ KnowledgeBooks',
+      menuAria: 'القائمة',
+      languageAria: 'اللغة',
       search: 'بحث',
       news: 'الأخبار',
       world: 'أخبار العالم',
@@ -887,19 +926,22 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsDesc:
         'جرّب استخدام كلمات بحث أوسع أو الانتقال إلى فئة الكل أو تغيير لغة البحث.',
       googleUnconfiguredNotice:
-        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من ويكيبيديا وOpenAlex والمكتبة المفتوحة وويكيميديا والأخبار الدولية ويوتيوب.',
+        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من ويكيبيديا وأوبن أليكس والمكتبة المفتوحة وويكيميديا والأخبار الدولية ويوتيوب.',
       facebookUnconfiguredNotice:
         'خلاصة أخبار صفحات فيسبوك غير مفعّلة على الخادم حالياً (تتطلب إضافة FACEBOOK_ACCESS_TOKEN في إعدادات الأسرار على الخادم).',
       searchingStatus: 'جاري البحث في الفهارس المعرفية العالمية...',
       paginationPrev: 'السابق',
       paginationNext: 'التالي',
+      paginationAria: 'ترقيم الصفحات',
       pageLabel: 'صفحة',
+      msUnit: 'مللي ثانية',
+      secUnit: 'ث',
       watchVideo: 'مشاهدة الفيديو',
       openSource: 'فتح المصدر',
       sourceShortNames: {
         wikipedia: 'ويكيبيديا',
-        openalex: 'OpenAlex',
-        openlibrary: 'Open Library',
+        openalex: 'أوبن أليكس',
+        openlibrary: 'المكتبة المفتوحة',
         google: 'بحث جوجل',
         facebook: 'فيسبوك',
       },
@@ -957,9 +999,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       quickTopics: ['الاقتصاد العالمي', 'المناخ', 'الذكاء الاصطناعي', 'استكشاف الفضاء', 'كرة القدم', 'الصحة والطب'],
       langScopeLabel: 'اللغات',
       langScopes: {
-        all: 'كل اللغات (عربي · فرنسي · إنجليزي)',
-        en: 'English',
-        fr: 'Français',
+        all: 'كل اللغات (العربية · الفرنسية · الإنجليزية)',
+        en: 'الإنجليزية',
+        fr: 'الفرنسية',
         ar: 'العربية',
       },
       categoryLabel: 'القسم',
@@ -1026,8 +1068,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       feedUnavailableDesc:
         'تعذر الوصول إلى المصادر الدولية حالياً. منصة KnowledgeBooks لا تنشر نتائج وهمية أبداً. يُرجى المحاولة مجدداً.',
       partialFeedNotice: 'تعذر الوصول إلى بعض المصادر؛ يتم عرض التقارير المتاحة.',
-      facebookUnconfiguredNewsNotice:
-        'تكامل أخبار صفحات فيسبوك جاهز على الخادم لكنه يتطلب إضافة FACEBOOK_ACCESS_TOKEN في الأسرار (Secrets) لجلب المنشورات الحية عبر Meta Graph API.',
       retry: 'إعادة المحاولة',
       noArticlesCategory: 'لا توجد مقالات مطابقة في هذا القسم حالياً.',
       noVideosCategory: 'لا تتوفر مقاطع فيديو في هذا التصنيف حالياً.',
@@ -1052,6 +1092,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       science: 'علوم وتقنية',
       world: 'أخبار العالم',
       watchOnYoutube: 'المشاهدة على يوتيوب',
+      youtubeShort: 'يوتيوب',
       closePlayer: 'إغلاق المشغل',
       nowPlaying: 'يعمل الآن',
     },
@@ -1072,18 +1113,18 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'اكتشف العالم. افهم كل شيء. محرك بحث معرفي عالمي وإعلام متعدد اللغات يحيل دائماً للمصادر الأصلية.',
-      editorialPolicy: 'ويكيبيديا · OpenAlex · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
+      editorialPolicy: 'ويكيبيديا · أوبن أليكس · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
       copyright: 'منصة KnowledgeBooks العالمية للبحث والمعرفة',
     },
     auth: {
-      welcomeTitle: 'Welcome to KnowledgeBooks',
+      welcomeTitle: 'مرحبًا بكم في KnowledgeBooks',
       welcomeSubtitle: 'اكتشف العالم. افهم كل شيء. سجّل الدخول بحساب Google للوصول إلى الأخبار الموثوقة والأبحاث العالمية والأفلام الوثائقية.',
-      continueWithGoogle: 'Continue with Google',
+      continueWithGoogle: 'المتابعة باستخدام Google',
       signingIn: 'جاري تسجيل الدخول عبر Google...',
       checkingSession: 'جاري التحقق من الجلسة...',
       protectedNotice: 'محتوى محمي · يجب تسجيل الدخول للوصول إلى منصة KnowledgeBooks',
-      profileBtn: 'Profile',
-      signOutBtn: 'Sign Out',
+      profileBtn: 'الملف الشخصي',
+      signOutBtn: 'تسجيل الخروج',
       profileTitle: 'الملف الشخصي',
       accountDetails: 'تم تسجيل الدخول عبر مصادقة Google',
       providerLabel: 'مزوّد المصادقة',
@@ -1093,7 +1134,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       languageLabel: 'لغة الواجهة',
       closeBtn: 'إغلاق',
       offlineError: 'يبدو أنك غير متصل بالإنترنت. يرجى التحقق من الاتصال والمحاولة مرة أخرى.',
-      popupClosedError: 'تم إغلاق نافذة اختيار حساب Google قبل إتمام الدخول. اضغط على Continue with Google للمحاولة مجدداً.',
+      popupClosedError: 'تم إغلاق نافذة اختيار حساب Google قبل إتمام الدخول. اضغط على المتابعة باستخدام Google للمحاولة مجدداً.',
       popupBlockedError: 'تم حظر النافذة المنبثقة من قِبل المتصفح. يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة.',
       unauthorizedDomainError: 'هذا النطاق غير مصرح به بعد في Firebase Authentication. أضفه في Firebase Console -> Authentication -> Settings -> Authorized domains.',
       notConfiguredError: 'لم يتم إعداد Firebase Authentication بعد. يرجى إضافة متغيرات البيئة VITE_FIREBASE_* المطلوبة.',
@@ -1103,6 +1144,10 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       missingVarsLabel: 'متغيرات البيئة الناقصة',
       fallbackReader: 'قارئ',
       genericAuthError: 'تعذّر إتمام تسجيل الدخول عبر Google حالياً. يرجى المحاولة مرة أخرى.',
+    },
+    errorBoundary: {
+      message: 'حدث خطأ أثناء تحميل هذه الصفحة. يرجى إعادة تحميل الصفحة للمتابعة.',
+      reload: 'إعادة التحميل',
     },
   },
 };

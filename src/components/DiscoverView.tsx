@@ -12,12 +12,16 @@ interface DiscoverViewProps {
 }
 
 const TRUSTED_SOURCES: Array<{
-  name: string;
+  name: Record<Language, string>;
   domain: string;
   focus: Record<Language, string>;
 }> = [
   {
-    name: 'BBC News / World / Science',
+    name: {
+      en: 'BBC News / World / Science',
+      fr: 'BBC News / Monde / Sciences',
+      ar: 'بي بي سي (العالم والعلوم والاقتصاد)',
+    },
     domain: 'bbc.com',
     focus: {
       en: 'World, Science, Tech, Business, Education',
@@ -26,7 +30,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'NASA Breaking News',
+    name: {
+      en: 'NASA Breaking News',
+      fr: 'NASA Actualités',
+      ar: 'وكالة ناسا للأخبار العاجلة',
+    },
     domain: 'nasa.gov',
     focus: {
       en: 'Space Exploration & Astrophysics',
@@ -35,7 +43,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'World Health Organization',
+    name: {
+      en: 'World Health Organization',
+      fr: 'Organisation mondiale de la santé',
+      ar: 'منظمة الصحة العالمية',
+    },
     domain: 'who.int',
     focus: {
       en: 'Global Public Health',
@@ -44,7 +56,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'France 24 (EN / FR / AR)',
+    name: {
+      en: 'France 24 (EN / FR / AR)',
+      fr: 'France 24 (FR / EN / AR)',
+      ar: 'فرانس 24 (عربي · فرنسي · إنجليزي)',
+    },
     domain: 'france24.com',
     focus: {
       en: 'International Affairs & Culture',
@@ -53,7 +69,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'Al Jazeera (EN / AR)',
+    name: {
+      en: 'Al Jazeera (EN / AR)',
+      fr: 'Al Jazeera (EN / AR)',
+      ar: 'شبكة الجزيرة الإعلامية',
+    },
     domain: 'aljazeera.com',
     focus: {
       en: 'Global & Middle East Coverage',
@@ -62,7 +82,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'Le Monde & Futura-Sciences',
+    name: {
+      en: 'Le Monde & Futura-Sciences',
+      fr: 'Le Monde & Futura-Sciences',
+      ar: 'لوموند وفوتورا ساينسز',
+    },
     domain: 'lemonde.fr',
     focus: {
       en: 'Francophone Science, Tech & Economy',
@@ -71,7 +95,11 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'The Conversation',
+    name: {
+      en: 'The Conversation',
+      fr: 'The Conversation',
+      ar: 'ذا كونفرسيشن الأكاديمية',
+    },
     domain: 'theconversation.com',
     focus: {
       en: 'Academic Research & Education',
@@ -80,12 +108,29 @@ const TRUSTED_SOURCES: Array<{
     },
   },
   {
-    name: 'Ars Technica & ScienceDaily',
+    name: {
+      en: 'Ars Technica & ScienceDaily',
+      fr: 'Ars Technica & ScienceDaily',
+      ar: 'آرس تكنيكا وساينس ديلي',
+    },
     domain: 'arstechnica.com',
     focus: {
       en: 'Engineering & Peer-Reviewed Studies',
       fr: 'Ingénierie et études scientifiques évaluées par les pairs',
       ar: 'الهندسة والدراسات العلمية المحكّمة',
+    },
+  },
+  {
+    name: {
+      en: 'National Geographic Abu Dhabi',
+      fr: 'National Geographic Abu Dhabi',
+      ar: 'ناشونال جيوغرافيك أبوظبي',
+    },
+    domain: 'natgeotv.com/ae',
+    focus: {
+      en: 'Nature, Science, Wildlife & Arabic Documentaries',
+      fr: 'Nature, sciences, faune et documentaires arabes',
+      ar: 'الطبيعة، العلوم، الحياة البرية والأفلام الوثائقية',
     },
   },
 ];
@@ -279,7 +324,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {TRUSTED_SOURCES.map((src) => (
             <div key={src.domain} className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
-              <p className="font-semibold text-sm text-white">{src.name}</p>
+              <p className="font-semibold text-sm text-white">{src.name[lang] || src.name.en}</p>
               <p className="font-mono-tabular text-xs text-blue-300">{src.domain}</p>
               <p className="text-xs text-slate-300 leading-relaxed">{src.focus[lang] || src.focus.en}</p>
             </div>

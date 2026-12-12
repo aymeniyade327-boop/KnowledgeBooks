@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from 'motion/react';
 import type {
   AiAnswerData,
   CategoryItem,
-  FacebookFeedStatus,
   Language,
   NewsArticle,
   NewsFeedResponse,
@@ -72,6 +71,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.title = TRANSLATIONS[lang].documentTitle;
     try {
       localStorage.setItem(LANG_STORAGE_KEY, lang);
     } catch {
@@ -80,7 +80,7 @@ export default function App() {
   }, [lang]);
 
   return (
-    <ErrorBoundary>
+    <ErrorBoundary lang={lang}>
       <AuthProvider lang={lang}>
         <KnowledgeBooksShell lang={lang} setLang={setLang} />
       </AuthProvider>
@@ -123,8 +123,6 @@ function KnowledgeBooksShell({
   const [articles, setArticles] = useState<NewsArticle[]>([]);
   const [newsStatus, setNewsStatus] = useState<'ok' | 'partial' | 'unavailable'>('ok');
   const [newsError, setNewsError] = useState<string | null>(null);
-  const [facebookStatus, setFacebookStatus] = useState<FacebookFeedStatus | undefined>(undefined);
-  const [wikiNewsOnly, setWikiNewsOnly] = useState(false);
   const [loadingNews, setLoadingNews] = useState(true);
 
   const [videos, setVideos] = useState<VideoItem[]>([]);
@@ -184,12 +182,10 @@ function KnowledgeBooksShell({
       setArticles(data.articles ?? []);
       setNewsStatus(data.status ?? 'ok');
       setNewsError(data.errorMessage ?? null);
-      setFacebookStatus(data.facebookStatus);
     } catch {
       setArticles([]);
       setNewsStatus('unavailable');
       setNewsError(t.states.feedUnavailableDesc);
-      setFacebookStatus(undefined);
     } finally {
       setLoadingNews(false);
     }
@@ -318,6 +314,7 @@ function KnowledgeBooksShell({
         const params = new URLSearchParams({
           q: opts.query.trim(),
           lang: opts.langScope,
+          uiLang: lang,
           category: opts.category,
           source: opts.sourceFilter,
           verification: opts.verification,
@@ -339,7 +336,7 @@ function KnowledgeBooksShell({
         setLoadingNewsSearch(false);
       }
     },
-    [t.states.feedUnavailableDesc]
+    [lang, t.states.feedUnavailableDesc]
   );
 
   function openNewsSearchView(initialQuery = '', initialCategory = 'all') {
@@ -388,7 +385,7 @@ function KnowledgeBooksShell({
     });
   }
 
-  // Re-run active search when language changes on the search results view
+  // Re-run active search or news search when language changes
   useEffect(() => {
     if (view === 'search' && activeQuery) {
       executeSearch({
@@ -399,6 +396,16 @@ function KnowledgeBooksShell({
         verified: verifiedOnly,
         page: searchPage,
         language: lang,
+      });
+    } else if (view === 'news-search') {
+      void executeNewsSearch({
+        query: newsSearchQuery,
+        langScope: newsSearchLangScope,
+        category: newsSearchCategory,
+        sourceFilter: newsSearchSource,
+        verification: newsSearchVerification,
+        sort: newsSearchSort,
+        page: newsSearchPage,
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -494,7 +501,6 @@ function KnowledgeBooksShell({
   function navigateHome() {
     setView('home');
     setActiveNewsCategory('all');
-    setWikiNewsOnly(false);
     setSelectedArticle(null);
     setSectionsMenuOpen(false);
     setMobileMenuOpen(false);
@@ -504,17 +510,6 @@ function KnowledgeBooksShell({
   function navigateNewsCategory(slug: string) {
     setView('news');
     setActiveNewsCategory(slug);
-    setWikiNewsOnly(false);
-    setSelectedArticle(null);
-    setSectionsMenuOpen(false);
-    setMobileMenuOpen(false);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function navigateWikipediaNews() {
-    setView('news');
-    setActiveNewsCategory('all');
-    setWikiNewsOnly(true);
     setSelectedArticle(null);
     setSectionsMenuOpen(false);
     setMobileMenuOpen(false);
@@ -581,7 +576,7 @@ function KnowledgeBooksShell({
             type="button"
             onClick={navigateHome}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md"
-            aria-label="KnowledgeBooks Home"
+            aria-label={t.nav.homeAria}
           >
             <KnowledgeBooksLogo />
           </button>
@@ -686,7 +681,7 @@ function KnowledgeBooksShell({
             <div
               className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5"
               role="group"
-              aria-label="Language"
+              aria-label={t.nav.languageAria}
             >
               {(
                 [
@@ -721,7 +716,7 @@ function KnowledgeBooksShell({
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
               className="md:hidden p-2 rounded-lg border border-slate-200 text-[#0A1628]"
-              aria-label="Menu"
+              aria-label={t.nav.menuAria}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -1066,10 +1061,6 @@ function KnowledgeBooksShell({
                 loadingVideos={loadingVideos}
                 newsStatus={newsStatus}
                 newsError={newsError}
-                facebookStatus={facebookStatus}
-                wikiOnly={wikiNewsOnly}
-                onWikiOnlyChange={setWikiNewsOnly}
-                onOpenWikipediaNews={navigateWikipediaNews}
                 onRetryNews={loadNews}
                 onSelectArticle={handleSelectArticle}
                 onSelectVideo={handleSelectVideo}
@@ -1107,10 +1098,6 @@ function KnowledgeBooksShell({
                   loadingVideos={loadingVideos}
                   newsStatus={newsStatus}
                   newsError={newsError}
-                  facebookStatus={facebookStatus}
-                  wikiOnly={false}
-                  onWikiOnlyChange={setWikiNewsOnly}
-                  onOpenWikipediaNews={navigateWikipediaNews}
                   onRetryNews={loadNews}
                   onSelectArticle={handleSelectArticle}
                   onSelectVideo={handleSelectVideo}

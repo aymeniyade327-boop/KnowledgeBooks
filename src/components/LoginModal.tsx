@@ -45,7 +45,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
           <div
             className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 shrink-0"
             role="group"
-            aria-label="Language"
+            aria-label={t.auth.languageLabel}
           >
             {(
               [

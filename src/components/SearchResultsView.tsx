@@ -224,7 +224,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-mono-tabular">
-              {(searchResponse.latencyMs / 1000).toFixed(2)}s
+              {(searchResponse.latencyMs / 1000).toFixed(2)} {t.searchEngine.secUnit}
             </span>
             <span aria-hidden="true">·</span>
             <span>
@@ -526,7 +526,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
             {/* PAGINATION */}
             {searchResponse.totalPages > 1 && (
               <nav
-                aria-label="Pagination"
+                aria-label={t.searchEngine.paginationAria}
                 className="pt-4 border-t border-slate-200 flex items-center justify-between gap-4"
               >
                 <button
@@ -580,7 +580,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     {t.knowledgePanel.heading}
                   </span>
                   <span className="text-xs text-slate-300">
-                    {t.searchEngine.sourceShortNames.wikipedia} ({searchResponse.knowledgePanel.language.toUpperCase()})
+                    {t.searchEngine.sourceShortNames.wikipedia} ({t.newsSearch.langScopes[searchResponse.knowledgePanel.language]})
                   </span>
                 </div>
 
@@ -589,7 +589,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     src={searchResponse.knowledgePanel.imageUrl}
                     alt={searchResponse.knowledgePanel.title}
                     category="education"
-                    sourceName="Wikipedia"
+                    sourceName={t.searchEngine.sourceShortNames.wikipedia}
                     aspectClass="aspect-[16/10]"
                   />
                 )}

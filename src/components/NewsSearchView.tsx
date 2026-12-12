@@ -274,7 +274,9 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
                   </>
                 )}
                 <span aria-hidden="true">·</span>
-                <span className="font-mono-tabular">{response.latencyMs} ms</span>
+                <span className="font-mono-tabular">
+                  {response.latencyMs} {t.searchEngine.msUnit}
+                </span>
               </div>
 
               {sourcesChecked.length > 0 && (
@@ -290,11 +292,9 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
 
       {/* Main Results Region */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
-        {sourceFilter === 'facebook' && facebookStatus && facebookStatus.status !== 'ok' && (
+        {sourceFilter === 'facebook' && facebookStatus && facebookStatus.status === 'error' && facebookStatus.message && (
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-700">
-            {facebookStatus.status === 'unconfigured'
-              ? t.states.facebookUnconfiguredNewsNotice
-              : facebookStatus.message}
+            {facebookStatus.message}
           </div>
         )}
 

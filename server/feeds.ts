@@ -17,6 +17,8 @@ interface FeedSourceConfig {
   language: Language;
   verificationStatus: VerificationStatus;
   verificationReason: string;
+  sortByDateBeforeSlice?: boolean;
+  stripTrailingSource?: boolean;
 }
 
 interface YouTubeFeedConfig {
@@ -182,6 +184,17 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
     verificationStatus: 'verified',
     verificationReason: 'Academic journalism authored by university researchers.',
   },
+  {
+    url: 'https://news.google.com/rss/search?q=%22National+Geographic+Abu+Dhabi%22+OR+%22National+Geographic%22+when:90d&hl=en-US&gl=US&ceid=US:en',
+    sourceName: 'National Geographic Abu Dhabi',
+    sourceDomain: 'natgeotv.com',
+    category: 'science',
+    language: 'en',
+    verificationStatus: 'verified',
+    verificationReason: 'Verified science, wildlife, exploration, and documentary dispatches from National Geographic Abu Dhabi & National Geographic.',
+    sortByDateBeforeSlice: true,
+    stripTrailingSource: true,
+  },
 
   // FRENCH
   {
@@ -274,11 +287,22 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
     verificationStatus: 'verified',
     verificationReason: 'Analyses académiques rédigées par des chercheurs.',
   },
+  {
+    url: 'https://news.google.com/rss/search?q=%22National+Geographic+Abu+Dhabi%22+OR+%22National+Geographic%22+sciences+when:90d&hl=fr&gl=FR&ceid=FR:fr',
+    sourceName: 'National Geographic Abu Dhabi',
+    sourceDomain: 'natgeotv.com',
+    category: 'science',
+    language: 'fr',
+    verificationStatus: 'verified',
+    verificationReason: 'Actualités scientifiques, nature et documentaires de National Geographic Abu Dhabi et National Geographic.',
+    sortByDateBeforeSlice: true,
+    stripTrailingSource: true,
+  },
 
   // ARABIC
   {
     url: 'https://feeds.bbci.co.uk/arabic/rss.xml',
-    sourceName: 'BBC Arabic',
+    sourceName: 'بي بي سي عربي',
     sourceDomain: 'bbc.com',
     category: 'world',
     language: 'ar',
@@ -305,7 +329,7 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
   },
   {
     url: 'https://feeds.bbci.co.uk/arabic/scienceandtech/rss.xml',
-    sourceName: 'BBC Arabic Tech & Science',
+    sourceName: 'بي بي سي عربي · علوم وتكنولوجيا',
     sourceDomain: 'bbc.com',
     category: 'technology',
     language: 'ar',
@@ -314,7 +338,7 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
   },
   {
     url: 'https://feeds.bbci.co.uk/arabic/scienceandtech/rss.xml',
-    sourceName: 'BBC Arabic Science',
+    sourceName: 'بي بي سي عربي · علوم',
     sourceDomain: 'bbc.com',
     category: 'science',
     language: 'ar',
@@ -323,7 +347,7 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
   },
   {
     url: 'https://feeds.bbci.co.uk/arabic/business/rss.xml',
-    sourceName: 'BBC Arabic Business',
+    sourceName: 'بي بي سي عربي · اقتصاد',
     sourceDomain: 'bbc.com',
     category: 'business',
     language: 'ar',
@@ -332,7 +356,7 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
   },
   {
     url: 'https://feeds.bbci.co.uk/arabic/sports/rss.xml',
-    sourceName: 'BBC Arabic Sports',
+    sourceName: 'بي بي سي عربي · رياضة',
     sourceDomain: 'bbc.com',
     category: 'sports',
     language: 'ar',
@@ -359,12 +383,23 @@ const RSS_FEED_CATALOG: FeedSourceConfig[] = [
   },
   {
     url: 'https://feeds.bbci.co.uk/arabic/middleeast/rss.xml',
-    sourceName: 'BBC Arabic Society & Education',
+    sourceName: 'بي بي سي عربي · تعليم ومجتمع',
     sourceDomain: 'bbc.com',
     category: 'education',
     language: 'ar',
     verificationStatus: 'verified',
     verificationReason: 'تقارير تعليمية ومعرفية دولية.',
+  },
+  {
+    url: 'https://news.google.com/rss/search?q=%22%D9%86%D8%A7%D8%B4%D9%88%D9%86%D8%A7%D9%84+%D8%AC%D9%8A%D9%88%D8%BA%D8%B1%D8%A7%D9%81%D9%8A%D9%83%22+(%22%D8%A3%D8%A8%D9%88+%D8%B8%D8%A8%D9%8A%22+OR+%22%D8%A3%D8%A8%D9%88%D8%B8%D8%A8%D9%8A%22+OR+%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9)&hl=ar&gl=AE&ceid=AE:ar',
+    sourceName: 'ناشونال جيوغرافيك أبوظبي',
+    sourceDomain: 'natgeotv.com',
+    category: 'science',
+    language: 'ar',
+    verificationStatus: 'verified',
+    verificationReason: 'أخبار وتقارير علمية ووثائقية موثقة من ناشونال جيوغرافيك أبوظبي.',
+    sortByDateBeforeSlice: true,
+    stripTrailingSource: true,
   },
 ];
 
@@ -440,7 +475,7 @@ const YOUTUBE_CHANNELS: YouTubeFeedConfig[] = [
   },
   {
     channelId: 'UCfiwzLy-8yKzIbsmZTzxDgw',
-    channelName: 'Al Jazeera Arabic',
+    channelName: 'الجزيرة',
     category: 'world',
     language: 'ar',
   },
@@ -460,9 +495,23 @@ const YOUTUBE_CHANNELS: YouTubeFeedConfig[] = [
   },
   {
     channelId: 'UCelk6aHijZq-GJBBB9YpReA',
-    channelName: 'BBC News عربي',
+    channelName: 'بي بي سي عربي',
     category: 'science',
     language: 'ar',
+  },
+  {
+    channelId: 'UCLiTe0aOHShx7hXGyqZ9UIw',
+    channelName: 'ناشونال جيوغرافيك أبوظبي',
+    category: 'documentary',
+    language: 'ar',
+    isFeaturedDocumentary: true,
+  },
+  {
+    channelId: 'UCpVm7bg6pXKo1Pr6k5kxG9A',
+    channelName: 'National Geographic',
+    category: 'documentary',
+    language: 'en',
+    isFeaturedDocumentary: true,
   },
 ];
 
@@ -682,9 +731,20 @@ async function fetchSingleFeed(source: FeedSourceConfig): Promise<NewsArticle[]>
         : [atomFeed.entry as Record<string, unknown>];
     }
 
+    if (source.sortByDateBeforeSlice && rawEntries.length > 1) {
+      rawEntries = [...rawEntries].sort((a, b) => {
+        const da = Date.parse(extractText(a.pubDate ?? a.published ?? a.updated)) || 0;
+        const db = Date.parse(extractText(b.pubDate ?? b.published ?? b.updated)) || 0;
+        return db - da;
+      });
+    }
+
     const articles: NewsArticle[] = [];
     for (const entry of rawEntries.slice(0, 10)) {
-      const title = extractText(entry.title);
+      let title = extractText(entry.title);
+      if (source.stripTrailingSource && title) {
+        title = title.replace(/\s+-\s+[^-]+$/, '').trim() || title;
+      }
       const sourceUrl = extractLink(entry.link ?? entry.id);
       if (!title || !sourceUrl) continue;
 
@@ -852,7 +912,12 @@ async function fetchOptionalGNewsApi(lang: Language, category: string, query: st
           imageUrl: sanitizeHttpUrl(item.image),
           publishedAt: item.publishedAt || new Date().toISOString(),
           verificationStatus: 'unverified',
-          verificationReason: 'External wire aggregation — verify original publisher link before citing.',
+          verificationReason:
+            lang === 'fr'
+              ? 'Agrégation de presse externe — vérifiez le lien de l’éditeur original avant de citer.'
+              : lang === 'ar'
+                ? 'تجميع إخباري خارجي — يُرجى التحقق من رابط الناشر الأصلي قبل الاستشهاد.'
+                : 'External wire aggregation — verify original publisher link before citing.',
         };
       })
       .filter((x): x is NewsArticle => x !== null);
@@ -869,6 +934,7 @@ const DEFAULT_FACEBOOK_PAGES: Record<Language, Array<{ id: string; label: string
     { id: 'aljazeera', label: 'Al Jazeera English', category: 'world' },
     { id: 'france24.english', label: 'France 24', category: 'world' },
     { id: 'nasa', label: 'NASA', category: 'science' },
+    { id: 'NatGeo', label: 'National Geographic', category: 'science' },
   ],
   fr: [
     { id: 'FRANCE24', label: 'France 24', category: 'world' },
@@ -876,9 +942,10 @@ const DEFAULT_FACEBOOK_PAGES: Record<Language, Array<{ id: string; label: string
     { id: 'RFI', label: 'RFI', category: 'world' },
   ],
   ar: [
-    { id: 'BBCArabic', label: 'BBC News عربي', category: 'world' },
+    { id: 'BBCArabic', label: 'بي بي سي عربي', category: 'world' },
     { id: 'aljazeerachannel', label: 'قناة الجزيرة', category: 'world' },
     { id: 'FRANCE24.Arabic', label: 'فرانس 24', category: 'world' },
+    { id: 'NatGeoAbuDhabi', label: 'ناشونال جيوغرافيك أبوظبي', category: 'science' },
   ],
 };
 
@@ -925,7 +992,12 @@ export async function fetchFacebookPageNews(
   if (!token) {
     return {
       status: 'unconfigured',
-      message: 'Facebook news feed is not configured on this server (requires FACEBOOK_ACCESS_TOKEN in Secrets).',
+      message:
+        lang === 'fr'
+          ? 'Le flux d’actualités Facebook n’est pas configuré sur ce serveur (requiert FACEBOOK_ACCESS_TOKEN).'
+          : lang === 'ar'
+            ? 'خلاصة أخبار فيسبوك غير مفعّلة على الخادم حالياً (تتطلب FACEBOOK_ACCESS_TOKEN).'
+            : 'Facebook news feed is not configured on this server (requires FACEBOOK_ACCESS_TOKEN in Secrets).',
       articles: [],
     };
   }
@@ -1004,14 +1076,18 @@ export async function fetchFacebookPageNews(
               summary,
               category: target.category,
               language: lang,
-              sourceName: `Facebook · ${pageTitle}`,
+              sourceName: lang === 'ar' ? `فيسبوك · ${pageTitle}` : `Facebook · ${pageTitle}`,
               sourceDomain: 'facebook.com',
               sourceUrl,
               imageUrl,
               publishedAt,
               verificationStatus: 'unverified',
               verificationReason:
-                'Social media dispatch via Meta Graph API — confirm against primary newsroom report.',
+                lang === 'fr'
+                  ? 'Publication sociale via Meta Graph API — à vérifier auprès de la rédaction d’origine.'
+                  : lang === 'ar'
+                    ? 'منشور اجتماعي عبر Meta Graph API — يُرجى التحقق منه لدى المصدر الصحفي الأصلي.'
+                    : 'Social media dispatch via Meta Graph API — confirm against primary newsroom report.',
             };
 
             if (!isIsraeliNewsItem(candidate)) {
@@ -1039,8 +1115,16 @@ export async function fetchFacebookPageNews(
       return {
         status: 'error',
         message: lastErrorMessage
-          ? `Meta Graph API error: ${lastErrorMessage}`
-          : 'Unable to fetch posts from configured Facebook Pages.',
+          ? lang === 'fr'
+            ? `Erreur Meta Graph API : ${lastErrorMessage}`
+            : lang === 'ar'
+              ? `خطأ Meta Graph API: ${lastErrorMessage}`
+              : `Meta Graph API error: ${lastErrorMessage}`
+          : lang === 'fr'
+            ? 'Impossible de récupérer les publications des pages Facebook configurées.'
+            : lang === 'ar'
+              ? 'تعذّر جلب المنشورات من صفحات فيسبوك المحددة.'
+              : 'Unable to fetch posts from configured Facebook Pages.',
         articles: [],
       };
     }
@@ -1215,7 +1299,7 @@ export async function fetchWikipediaNews(
     }
 
     // 2. Template / Portal In-the-News fallback (primary for Arabic, plus extra depth if needed)
-    if (collected.length < 3) {
+    if (collected.length < 5) {
       const templatePage =
         lang === 'ar'
           ? 'قالب:في_الأخبار'
@@ -1434,10 +1518,15 @@ export async function getNewsArticles(params: {
     liveArticles.push(...fbForCategory);
   }
 
-  const wikiForCategory =
+  const matchingWiki =
     category && category !== 'all'
       ? wikiNewsRes.articles.filter((a) => a.category === category)
       : wikiNewsRes.articles;
+  const remainingWiki =
+    category && category !== 'all'
+      ? wikiNewsRes.articles.filter((a) => a.category !== category)
+      : [];
+  const wikiForCategory = [...matchingWiki, ...remainingWiki];
 
   if (wikiNewsRes.status === 'ok' && wikiForCategory.length > 0) {
     sourcesSucceeded += 1;
@@ -1468,7 +1557,8 @@ export async function getNewsArticles(params: {
 
   liveArticles = liveArticles.filter((a) => !isIsraeliNewsItem(a));
 
-  const dedupedLive = deduplicateAndSort(liveArticles);
+  const sortedLive = deduplicateAndSort(liveArticles);
+  const dedupedLive = interleaveWikipediaNews(sortedLive, category);
 
   const status: NewsFeedResponse['status'] =
     sourcesSucceeded === 0 && dedupedLive.length === 0
@@ -1485,7 +1575,11 @@ export async function getNewsArticles(params: {
     sourcesSucceeded,
     errorMessage:
       status === 'unavailable'
-        ? 'Live upstream news feeds are currently unreachable from this network. Please retry shortly.'
+        ? lang === 'fr'
+          ? 'Les flux d’actualités internationaux sont temporairement inaccessibles. Veuillez réessayer.'
+          : lang === 'ar'
+            ? 'تعذّر الوصول إلى مصادر الأخبار الدولية حالياً. يُرجى المحاولة مجدداً.'
+            : 'Live upstream news feeds are currently unreachable from this network. Please retry shortly.'
         : undefined,
     facebookStatus: {
       status: fbRes.status,
@@ -1519,6 +1613,42 @@ function deduplicateAndSort(items: NewsArticle[]): NewsArticle[] {
     if (!a.isBreaking && b.isBreaking) return 1;
     return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
   });
+}
+
+function interleaveWikipediaNews(items: NewsArticle[], category = 'all'): NewsArticle[] {
+  const allWiki = items.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
+  if (allWiki.length === 0) return items;
+
+  const wikiItems =
+    category && category !== 'all'
+      ? [
+          ...allWiki.filter((a) => a.category === category),
+          ...allWiki.filter((a) => a.category !== category),
+        ]
+      : allWiki;
+
+  const nonWiki = items.filter((a) => !a.sourceDomain.endsWith('wikipedia.org'));
+  if (nonWiki.length === 0) return wikiItems;
+
+  const promotedWiki = wikiItems.slice(0, 6);
+  const remainingWiki = wikiItems.slice(6);
+  const result: NewsArticle[] = [];
+  const targetSlots = new Set([2, 5, 8, 11, 14, 17]);
+  let nonWikiIdx = 0;
+  let wikiIdx = 0;
+
+  while (nonWikiIdx < nonWiki.length || wikiIdx < promotedWiki.length) {
+    if (wikiIdx < promotedWiki.length && (targetSlots.has(result.length) || nonWikiIdx >= nonWiki.length)) {
+      result.push(promotedWiki[wikiIdx++]);
+    } else if (nonWikiIdx < nonWiki.length) {
+      result.push(nonWiki[nonWikiIdx++]);
+    }
+  }
+
+  if (remainingWiki.length > 0) {
+    result.push(...remainingWiki);
+  }
+  return result;
 }
 
 const ISRAELI_NEWS_DOMAINS = [
@@ -1641,7 +1771,12 @@ export async function getVideos(params: {
     }
     status = succeeded === 0 ? 'unavailable' : succeeded < channels.length ? 'partial' : 'ok';
     if (status === 'unavailable') {
-      errorMessage = 'Video feeds are temporarily unreachable from upstream sources. Please try again shortly.';
+      errorMessage =
+        lang === 'fr'
+          ? 'Les flux vidéo sont temporairement inaccessibles. Veuillez réessayer.'
+          : lang === 'ar'
+            ? 'تعذّر الوصول إلى خلاصات الفيديو حالياً. يُرجى المحاولة مجدداً.'
+            : 'Video feeds are temporarily unreachable from upstream sources. Please try again shortly.';
     }
     if (liveVideos.length > 0) {
       videoCache.set(cacheKey, {

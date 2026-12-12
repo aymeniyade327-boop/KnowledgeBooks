@@ -25,7 +25,11 @@ export async function generateGroundedAiAnswer(params: {
     return {
       status: 'unavailable',
       errorMessage:
-        'AI synthesis is unavailable because GEMINI_API_KEY is not configured in environment secrets.',
+        params.lang === 'fr'
+          ? 'La synthèse IA est indisponible car GEMINI_API_KEY n’est pas configurée dans les secrets du serveur.'
+          : params.lang === 'ar'
+            ? 'ملخص الذكاء الاصطناعي غير متاح لأن مفتاح GEMINI_API_KEY غير مفعّل في إعدادات الخادم.'
+            : 'AI synthesis is unavailable because GEMINI_API_KEY is not configured in environment secrets.',
       sourcedFacts: [],
       aiExplanation: '',
       citations: [],
@@ -39,7 +43,12 @@ export async function generateGroundedAiAnswer(params: {
   if (validSources.length === 0) {
     return {
       status: 'unavailable',
-      errorMessage: 'No retrieved sources were available to synthesize an answer.',
+      errorMessage:
+        params.lang === 'fr'
+          ? 'Aucune source récupérée n’était disponible pour générer une synthèse.'
+          : params.lang === 'ar'
+            ? 'لم تتوفر مصادر مسترجعة لصياغة الملخص.'
+            : 'No retrieved sources were available to synthesize an answer.',
       sourcedFacts: [],
       aiExplanation: '',
       citations: [],
@@ -158,7 +167,12 @@ Instructions:
     const msg = err instanceof Error ? err.message : 'AI synthesis failed.';
     return {
       status: 'error',
-      errorMessage: `Unable to generate AI synthesis right now (${msg}).`,
+      errorMessage:
+        params.lang === 'fr'
+          ? `Impossible de générer la synthèse IA pour le moment (${msg}).`
+          : params.lang === 'ar'
+            ? `تعذّر إنشاء ملخص الذكاء الاصطناعي حالياً (${msg}).`
+            : `Unable to generate AI synthesis right now (${msg}).`,
       sourcedFacts: [],
       aiExplanation: '',
       citations: [],
