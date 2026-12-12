@@ -20,7 +20,8 @@ export const UserMenu: React.FC<UserMenuProps> = ({
   const [imgFailed, setImgFailed] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const displayName = user.displayName?.trim() || user.email?.split('@')[0] || 'Reader';
+  const displayName =
+    user.displayName?.trim() || user.email?.split('@')[0] || t.auth.fallbackReader;
   const email = user.email ?? '';
   const initial = displayName.charAt(0).toUpperCase();
 

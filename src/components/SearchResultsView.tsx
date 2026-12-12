@@ -227,18 +227,24 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               {(searchResponse.latencyMs / 1000).toFixed(2)}s
             </span>
             <span aria-hidden="true">·</span>
-            <span>Wikipedia ({searchResponse.sourcesStatus.wikipedia})</span>
-            <span aria-hidden="true">·</span>
-            <span>OpenAlex ({searchResponse.sourcesStatus.openalex})</span>
-            <span aria-hidden="true">·</span>
-            <span>Open Library ({searchResponse.sourcesStatus.openlibrary})</span>
-            <span aria-hidden="true">·</span>
             <span>
-              Google Search ({searchResponse.sourcesStatus.google})
+              {t.searchEngine.sourceShortNames.wikipedia} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.wikipedia]})
             </span>
             <span aria-hidden="true">·</span>
             <span>
-              Facebook ({searchResponse.sourcesStatus.facebook})
+              {t.searchEngine.sourceShortNames.openalex} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.openalex]})
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t.searchEngine.sourceShortNames.openlibrary} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.openlibrary]})
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t.searchEngine.sourceShortNames.google} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.google]})
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t.searchEngine.sourceShortNames.facebook} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.facebook]})
             </span>
           </div>
 
@@ -574,7 +580,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     {t.knowledgePanel.heading}
                   </span>
                   <span className="text-xs text-slate-300">
-                    Wikipedia ({searchResponse.knowledgePanel.language.toUpperCase()})
+                    {t.searchEngine.sourceShortNames.wikipedia} ({searchResponse.knowledgePanel.language.toUpperCase()})
                   </span>
                 </div>
 

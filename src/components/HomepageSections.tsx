@@ -137,7 +137,8 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
               </div>
             )}
             <p className="font-mono-tabular text-xs text-slate-500">
-              {displayedArticles.length} {displayedArticles.length === 1 ? 'report' : 'reports'}
+              {displayedArticles.length}{' '}
+              {displayedArticles.length === 1 ? t.sections.reportSingular : t.sections.reportPlural}
             </p>
           </div>
         </div>
@@ -368,7 +369,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                   onClick={() => onSelectArticle(leadStory)}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-[#0A1628] hover:text-[#1D4ED8] transition-colors"
                 >
-                  <span>{t.reader.readOriginal.split(' ')[0]}</span>
+                  <span>{t.reader.readArticle}</span>
                   <ArrowIcon className="w-4 h-4" aria-hidden="true" />
                 </button>
                 <a
@@ -608,7 +609,15 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                   </span>
                 </button>
                 <div className="p-5 space-y-2">
-                  <p className="text-xs font-semibold text-[#1D4ED8] capitalize">{video.category}</p>
+                  <p className="text-xs font-semibold text-[#1D4ED8]">
+                    {video.category === 'education'
+                      ? t.videos.education
+                      : video.category === 'science'
+                        ? t.videos.science
+                        : video.category === 'documentary'
+                          ? t.videos.documentary
+                          : t.videos.world}
+                  </p>
                   <h3 className="font-editorial text-lg font-semibold text-[#0A1628] leading-snug">
                     <button
                       type="button"

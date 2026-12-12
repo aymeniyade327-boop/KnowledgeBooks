@@ -179,13 +179,15 @@ async function fetchWikipediaResults(
         );
         if (!url) return null;
         const description = cleanSnippet(p.extract || p.description || p.title, 240);
+        const wikiSourceName =
+          lang === 'fr' ? 'Wikipédia (FR)' : lang === 'ar' ? 'ويكيبيديا (AR)' : 'Wikipedia (EN)';
         return {
           id: `wiki-${lang}-${p.pageid}`,
           title: p.title,
           description,
           url,
           domain: `${lang}.wikipedia.org`,
-          sourceName: `Wikipedia (${lang.toUpperCase()})`,
+          sourceName: wikiSourceName,
           sourceKind: 'wikipedia',
           category: 'education',
           imageUrl: sanitizeHttpUrl(p.thumbnail?.source),
@@ -220,13 +222,34 @@ async function fetchWikipediaResults(
           const wikiUrl =
             sanitizeHttpUrl(sumJson.content_urls?.desktop?.page) ??
             `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(query.trim().replace(/\s+/g, '_'))}`;
+          const factLabels =
+            lang === 'fr'
+              ? {
+                  classification: 'Classification',
+                  encyclopedia: 'Encyclopédie',
+                  encyclopediaValue: 'Wikipédia (FR)',
+                  lastEdited: 'Dernière modification',
+                }
+              : lang === 'ar'
+                ? {
+                    classification: 'التصنيف',
+                    encyclopedia: 'الموسوعة',
+                    encyclopediaValue: 'ويكيبيديا (العربية)',
+                    lastEdited: 'آخر تعديل',
+                  }
+                : {
+                    classification: 'Classification',
+                    encyclopedia: 'Encyclopedia',
+                    encyclopediaValue: 'EN Wikipedia',
+                    lastEdited: 'Last Edited',
+                  };
           const facts: Array<{ label: string; value: string }> = [];
           if (sumJson.description) {
-            facts.push({ label: 'Classification', value: sumJson.description });
+            facts.push({ label: factLabels.classification, value: sumJson.description });
           }
-          facts.push({ label: 'Encyclopedia', value: `${lang.toUpperCase()} Wikipedia` });
+          facts.push({ label: factLabels.encyclopedia, value: factLabels.encyclopediaValue });
           if (sumJson.timestamp) {
-            facts.push({ label: 'Last Edited', value: sumJson.timestamp.slice(0, 10) });
+            facts.push({ label: factLabels.lastEdited, value: sumJson.timestamp.slice(0, 10) });
           }
           topSummary = {
             title: sumJson.title || query,
@@ -247,6 +270,24 @@ async function fetchWikipediaResults(
       const wikiUrl =
         sanitizeHttpUrl(top.fullurl) ??
         `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(top.title.replace(/\s+/g, '_'))}`;
+      const fallbackLabels =
+        lang === 'fr'
+          ? {
+              classification: 'Classification',
+              encyclopedia: 'Encyclopédie',
+              encyclopediaValue: 'Wikipédia (FR)',
+            }
+          : lang === 'ar'
+            ? {
+                classification: 'التصنيف',
+                encyclopedia: 'الموسوعة',
+                encyclopediaValue: 'ويكيبيديا (العربية)',
+              }
+            : {
+                classification: 'Classification',
+                encyclopedia: 'Encyclopedia',
+                encyclopediaValue: 'EN Wikipedia',
+              };
       topSummary = {
         title: top.title,
         subtitle: top.description,
@@ -254,8 +295,8 @@ async function fetchWikipediaResults(
         imageUrl: sanitizeHttpUrl(top.thumbnail?.source),
         wikipediaUrl: wikiUrl,
         facts: [
-          ...(top.description ? [{ label: 'Classification', value: top.description }] : []),
-          { label: 'Encyclopedia', value: `${lang.toUpperCase()} Wikipedia` },
+          ...(top.description ? [{ label: fallbackLabels.classification, value: top.description }] : []),
+          { label: fallbackLabels.encyclopedia, value: fallbackLabels.encyclopediaValue },
         ],
       };
     }
@@ -268,7 +309,7 @@ async function fetchWikipediaResults(
   }
 }
 
-async function fetchWikimediaImages(query: string): Promise<SearchResultItem[]> {
+async function fetchWikimediaImages(query: string, lang: Language): Promise<SearchResultItem[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
   try {
@@ -320,9 +361,14 @@ async function fetchWikimediaImages(query: string): Promise<SearchResultItem[]> 
       if (!imgUrl || !pageUrl) continue;
       const cleanTitle = page.title.replace(/^File:/i, '').replace(/\.[^.]+$/, '').replace(/_/g, ' ');
       const license = info.extmetadata?.LicenseShortName?.value || 'Wikimedia Commons';
+      const fallbackMediaLabel =
+        lang === 'fr'
+          ? `Média autorisé (${license})`
+          : lang === 'ar'
+            ? `وسائط مرخصة (${license})`
+            : `Authorized media (${license})`;
       const desc =
-        cleanSnippet(info.extmetadata?.ImageDescription?.value || '', 160) ||
-        `Authorized media (${license})`;
+        cleanSnippet(info.extmetadata?.ImageDescription?.value || '', 160) || fallbackMediaLabel;
       items.push({
         id: `commons-${page.pageid}`,
         title: cleanTitle,
@@ -452,7 +498,8 @@ async function fetchGoogleCustomSearch(
 
 async function fetchOpenAlexWorks(
   query: string,
-  category: SearchCategory
+  category: SearchCategory,
+  lang: Language
 ): Promise<{ ok: boolean; results: SearchResultItem[] }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
@@ -497,14 +544,22 @@ async function fetchOpenAlexWorks(
           .map((a) => a.author?.display_name)
           .filter(Boolean)
           .join(', ');
-        const venue = work.primary_location?.source?.display_name || 'OpenAlex Research';
+        const venue = work.primary_location?.source?.display_name || 'OpenAlex';
         const year = work.publication_year ? String(work.publication_year) : '';
-        const citations = typeof work.cited_by_count === 'number' ? `${work.cited_by_count} citations` : '';
+        const citationsLabel =
+          lang === 'ar' ? 'استشهاد' : 'citations';
+        const citations = typeof work.cited_by_count === 'number' ? `${work.cited_by_count} ${citationsLabel}` : '';
+        const fallbackDesc =
+          lang === 'fr'
+            ? 'Publication scientifique évaluée par les pairs (OpenAlex).'
+            : lang === 'ar'
+              ? 'ورقة علمية محكّمة مفهرسة عبر OpenAlex.'
+              : 'Peer-reviewed scientific literature indexed by OpenAlex.';
         const desc = [authors, venue, year, citations].filter(Boolean).join(' · ');
         return {
           id: `openalex-${crypto.createHash('sha1').update(work.id).digest('hex').slice(0, 12)}`,
           title: work.title,
-          description: desc || 'Peer-reviewed scientific literature indexed by OpenAlex.',
+          description: desc || fallbackDesc,
           url: link,
           domain: getDomain(link),
           sourceName: `OpenAlex · ${venue}`,
@@ -528,7 +583,8 @@ async function fetchOpenAlexWorks(
 }
 
 async function fetchOpenLibraryBooks(
-  query: string
+  query: string,
+  lang: Language
 ): Promise<{ ok: boolean; results: SearchResultItem[] }> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 4500);
@@ -559,10 +615,24 @@ async function fetchOpenLibraryBooks(
       .map((book): SearchResultItem | null => {
         if (!book.title || !book.key) return null;
         const bookUrl = `https://openlibrary.org${book.key}`;
-        const authors = book.author_name?.slice(0, 3).join(', ') || 'Unknown Author';
+        const unknownAuthor =
+          lang === 'fr' ? 'Auteur inconnu' : lang === 'ar' ? 'مؤلف غير معروف' : 'Unknown Author';
+        const authors = book.author_name?.slice(0, 3).join(', ') || unknownAuthor;
         const subjects = book.subject?.slice(0, 3).join(', ');
-        const year = book.first_publish_year ? `First published ${book.first_publish_year}` : '';
-        const editions = book.edition_count ? `${book.edition_count} editions` : '';
+        const year = book.first_publish_year
+          ? lang === 'fr'
+            ? `Première publication en ${book.first_publish_year}`
+            : lang === 'ar'
+              ? `نُشر أول مرة عام ${book.first_publish_year}`
+              : `First published ${book.first_publish_year}`
+          : '';
+        const editions = book.edition_count
+          ? lang === 'fr'
+            ? `${book.edition_count} éditions`
+            : lang === 'ar'
+              ? `${book.edition_count} طبعات`
+              : `${book.edition_count} editions`
+          : '';
         const desc = [authors, year, editions, subjects].filter(Boolean).join(' · ');
         const coverUrl = book.cover_i
           ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
@@ -818,9 +888,9 @@ export async function runGlobalSearch(params: {
         : Promise.resolve({ status: 'ok' as const, articles: [] }),
       shouldNews ? fetchGoogleNewsRssSearch(q, lang) : Promise.resolve([]),
       shouldNews ? fetchWikinewsSearch(q, lang) : Promise.resolve([]),
-      shouldOpenAlex ? fetchOpenAlexWorks(q, category) : Promise.resolve({ ok: true, results: [] }),
-      shouldBooks ? fetchOpenLibraryBooks(q) : Promise.resolve({ ok: true, results: [] }),
-      shouldImages ? fetchWikimediaImages(q) : Promise.resolve([]),
+      shouldOpenAlex ? fetchOpenAlexWorks(q, category, lang) : Promise.resolve({ ok: true, results: [] }),
+      shouldBooks ? fetchOpenLibraryBooks(q, lang) : Promise.resolve({ ok: true, results: [] }),
+      shouldImages ? fetchWikimediaImages(q, lang) : Promise.resolve([]),
       shouldVideos
         ? getVideos({ lang, category: 'all', query: q })
         : Promise.resolve({

@@ -413,11 +413,30 @@ const YOUTUBE_CHANNELS: YouTubeFeedConfig[] = [
     language: 'fr',
   },
   {
-    channelId: 'UCoK10J6q6fR_iE76W5p2Bpw',
+    channelId: 'UCwI-JbGNsojunnHbFAc0M4Q',
     channelName: 'ARTE',
     category: 'documentary',
     language: 'fr',
     isFeaturedDocumentary: true,
+  },
+  {
+    channelId: 'UCaNlbnghtwlsGF-KzAFThqA',
+    channelName: 'ScienceÉtonnante',
+    category: 'science',
+    language: 'fr',
+  },
+  {
+    channelId: 'UC6dMVNhZmJYFf7SPv1WLMuQ',
+    channelName: 'National Geographic France',
+    category: 'documentary',
+    language: 'fr',
+    isFeaturedDocumentary: true,
+  },
+  {
+    channelId: 'UCYpRDnhk5H8h16jpS84uqsA',
+    channelName: 'Le Monde',
+    category: 'education',
+    language: 'fr',
   },
   {
     channelId: 'UCfiwzLy-8yKzIbsmZTzxDgw',
@@ -426,11 +445,24 @@ const YOUTUBE_CHANNELS: YouTubeFeedConfig[] = [
     language: 'ar',
   },
   {
-    channelId: 'UCdTyuXgmJXGweb8W39g9G6w',
-    channelName: 'DW Documentary Arabic',
+    channelId: 'UC30ditU5JI16o5NbFsHde_Q',
+    channelName: 'DW عربية',
     category: 'documentary',
     language: 'ar',
     isFeaturedDocumentary: true,
+  },
+  {
+    channelId: 'UC0LSnqrwqtMwl2YwfUpO66g',
+    channelName: 'الجزيرة الوثائقية',
+    category: 'documentary',
+    language: 'ar',
+    isFeaturedDocumentary: true,
+  },
+  {
+    channelId: 'UCelk6aHijZq-GJBBB9YpReA',
+    channelName: 'BBC News عربي',
+    category: 'science',
+    language: 'ar',
   },
 ];
 

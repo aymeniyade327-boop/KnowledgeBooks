@@ -52,12 +52,31 @@ function loadSavedHistory(): string[] {
   }
 }
 
+const LANG_STORAGE_KEY = 'kb_lang_v1';
+
+function loadSavedLang(): Language {
+  try {
+    const saved = localStorage.getItem(LANG_STORAGE_KEY);
+    if (saved === 'en' || saved === 'fr' || saved === 'ar') {
+      return saved;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return 'en';
+}
+
 export default function App() {
-  const [lang, setLang] = useState<Language>('en');
+  const [lang, setLang] = useState<Language>(loadSavedLang);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang);
+    } catch {
+      // Ignore storage quota issues
+    }
   }, [lang]);
 
   return (

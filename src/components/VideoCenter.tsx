@@ -30,6 +30,14 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
 }) => {
   const [videoCat, setVideoCat] = useState<string>('all');
 
+  const getVideoCategoryLabel = (cat: string): string => {
+    if (cat === 'education') return t.videos.education;
+    if (cat === 'documentary') return t.videos.documentary;
+    if (cat === 'science') return t.videos.science;
+    if (cat === 'world') return t.videos.world;
+    return cat;
+  };
+
   const categoryTabs = [
     { id: 'all', label: t.videos.allVideos },
     { id: 'education', label: t.videos.education },
@@ -113,7 +121,7 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
                 <div className="flex items-center gap-2 text-xs text-blue-300">
                   <span className="font-semibold">{activeVideo.channelName}</span>
                   <span aria-hidden="true">·</span>
-                  <span className="uppercase">{activeVideo.category}</span>
+                  <span className="uppercase">{getVideoCategoryLabel(activeVideo.category)}</span>
                 </div>
                 <h3 className="font-editorial text-xl font-bold text-white leading-snug">
                   {activeVideo.title}
@@ -201,7 +209,7 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
               <div className="flex-1 flex flex-col justify-between p-5 gap-3">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span className="font-semibold text-[#1D4ED8] capitalize">{video.category}</span>
+                    <span className="font-semibold text-[#1D4ED8]">{getVideoCategoryLabel(video.category)}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono-tabular">
                       {formatRelativeTime(video.publishedAt, lang)}

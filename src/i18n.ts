@@ -66,6 +66,19 @@ export interface TranslationDictionary {
     pageLabel: string;
     watchVideo: string;
     openSource: string;
+    sourceShortNames: {
+      wikipedia: string;
+      openalex: string;
+      openlibrary: string;
+      google: string;
+      facebook: string;
+    };
+    sourceStatus: {
+      ok: string;
+      unconfigured: string;
+      unavailable: string;
+      error: string;
+    };
   };
   knowledgePanel: {
     heading: string;
@@ -168,6 +181,8 @@ export interface TranslationDictionary {
     recommendedArticles: string;
     viewAllVideos: string;
     exploreDiscover: string;
+    reportSingular: string;
+    reportPlural: string;
   };
   states: {
     loadingNews: string;
@@ -186,6 +201,7 @@ export interface TranslationDictionary {
     sourceLabel: string;
     copyrightNotice: string;
     readOriginal: string;
+    readArticle: string;
     relatedStories: string;
     verificationPanel: string;
   };
@@ -242,6 +258,11 @@ export interface TranslationDictionary {
     popupBlockedError: string;
     unauthorizedDomainError: string;
     notConfiguredError: string;
+    providerDisabledError: string;
+    invalidConfigError: string;
+    userDisabledError: string;
+    missingVarsLabel: string;
+    fallbackReader: string;
     genericAuthError: string;
   };
 }
@@ -317,6 +338,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       pageLabel: 'Page',
       watchVideo: 'Watch Video',
       openSource: 'Open Source',
+      sourceShortNames: {
+        wikipedia: 'Wikipedia',
+        openalex: 'OpenAlex',
+        openlibrary: 'Open Library',
+        google: 'Google Search',
+        facebook: 'Facebook',
+      },
+      sourceStatus: {
+        ok: 'ok',
+        unconfigured: 'unconfigured',
+        unavailable: 'unavailable',
+        error: 'error',
+      },
     },
     knowledgePanel: {
       heading: 'Knowledge Panel',
@@ -424,6 +458,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       recommendedArticles: 'Recommended Articles',
       viewAllVideos: 'Open Video Center',
       exploreDiscover: 'Explore Knowledge Atlas',
+      reportSingular: 'report',
+      reportPlural: 'reports',
     },
     states: {
       loadingNews: 'Fetching live dispatches from international sources...',
@@ -445,6 +481,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       copyrightNotice:
         'To respect copyright and support independent journalism, KnowledgeBooks presents a concise summary and attribution. Read the complete article on the publisher website.',
       readOriginal: 'Read Full Article on Publisher Site',
+      readArticle: 'Read article',
       relatedStories: 'Related Coverage',
       verificationPanel: 'Verification Assessment',
     },
@@ -502,6 +539,11 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       popupBlockedError: 'Pop-up window was blocked by your browser. Please allow pop-ups for this site and try again.',
       unauthorizedDomainError: 'This domain is not yet authorized in Firebase Authentication. Add this domain under Firebase Console -> Authentication -> Settings -> Authorized domains.',
       notConfiguredError: 'Firebase Authentication is not configured yet. Please add your VITE_FIREBASE_* environment variables.',
+      providerDisabledError: 'Google Sign-In is not enabled in Firebase Authentication. Enable the Google provider in Firebase Console -> Authentication -> Sign-in method.',
+      invalidConfigError: 'Firebase Authentication credentials appear invalid. Please verify your VITE_FIREBASE_* environment variables.',
+      userDisabledError: 'This account has been disabled in Firebase Authentication.',
+      missingVarsLabel: 'Missing environment variables',
+      fallbackReader: 'Reader',
       genericAuthError: 'Unable to complete Google sign-in right now. Please try again.',
     },
   },
@@ -575,6 +617,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       pageLabel: 'Page',
       watchVideo: 'Regarder',
       openSource: 'Ouvrir la source',
+      sourceShortNames: {
+        wikipedia: 'Wikipédia',
+        openalex: 'OpenAlex',
+        openlibrary: 'Open Library',
+        google: 'Recherche Google',
+        facebook: 'Facebook',
+      },
+      sourceStatus: {
+        ok: 'actif',
+        unconfigured: 'non configuré',
+        unavailable: 'indisponible',
+        error: 'erreur',
+      },
     },
     knowledgePanel: {
       heading: 'Panneau de connaissances',
@@ -624,9 +679,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       langScopeLabel: 'Langues',
       langScopes: {
         all: 'Toutes les langues (EN · FR · AR)',
-        en: 'English',
-        fr: 'Français',
-        ar: 'العربية',
+        en: 'Anglais (EN)',
+        fr: 'Français (FR)',
+        ar: 'Arabe (AR)',
       },
       categoryLabel: 'Rubrique',
       allCategories: 'Toutes les rubriques',
@@ -682,6 +737,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       recommendedArticles: 'Articles recommandés',
       viewAllVideos: 'Ouvrir la vidéothèque',
       exploreDiscover: 'Explorer l’Atlas',
+      reportSingular: 'article',
+      reportPlural: 'articles',
     },
     states: {
       loadingNews: 'Chargement des dépêches internationales en direct...',
@@ -703,6 +760,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       copyrightNotice:
         'Pour respecter le droit d’auteur et soutenir le journalisme original, KnowledgeBooks propose un résumé concis et renvoie vers l’éditeur.',
       readOriginal: 'Lire l’article complet chez l’éditeur',
+      readArticle: 'Lire l’article',
       relatedStories: 'À lire également',
       verificationPanel: 'Évaluation de la source',
     },
@@ -739,16 +797,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       copyright: 'Plateforme mondiale KnowledgeBooks',
     },
     auth: {
-      welcomeTitle: 'Welcome to KnowledgeBooks',
+      welcomeTitle: 'Bienvenue sur KnowledgeBooks',
       welcomeSubtitle: 'Découvrir le monde. Tout comprendre. Connectez-vous avec votre compte Google pour accéder aux actualités vérifiées, aux recherches et aux documentaires.',
-      continueWithGoogle: 'Continue with Google',
+      continueWithGoogle: 'Continuer avec Google',
       signingIn: 'Connexion avec Google en cours...',
       checkingSession: 'Vérification de la session...',
       protectedNotice: 'Plateforme protégée · Connexion requise pour accéder à KnowledgeBooks',
-      profileBtn: 'Profile',
-      signOutBtn: 'Sign Out',
+      profileBtn: 'Profil',
+      signOutBtn: 'Déconnexion',
       profileTitle: 'Profil du compte',
-      accountDetails: 'Connecté via Google Authentication',
+      accountDetails: 'Connecté via Google',
       providerLabel: 'Fournisseur d’authentification',
       emailVerifiedLabel: 'Statut de l’e-mail',
       verifiedYes: 'Compte vérifié',
@@ -756,10 +814,15 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       languageLabel: 'Langue de l’interface',
       closeBtn: 'Fermer',
       offlineError: 'Vous semblez être hors ligne. Vérifiez votre connexion Internet et réessayez.',
-      popupClosedError: 'La fenêtre de sélection Google a été fermée avant la fin. Cliquez sur Continue with Google pour réessayer.',
+      popupClosedError: 'La fenêtre de sélection Google a été fermée avant la fin. Cliquez sur Continuer avec Google pour réessayer.',
       popupBlockedError: 'La fenêtre contextuelle a été bloquée par votre navigateur. Veuillez autoriser les pop-ups pour ce site.',
       unauthorizedDomainError: 'Ce domaine n’est pas encore autorisé dans Firebase Authentication. Ajoutez-le dans Firebase Console -> Authentication -> Settings -> Authorized domains.',
       notConfiguredError: 'Firebase Authentication n’est pas encore configuré. Veuillez définir les variables d’environnement VITE_FIREBASE_*.',
+      providerDisabledError: 'La connexion Google n’est pas activée dans Firebase Authentication. Activez le fournisseur Google dans Firebase Console -> Authentication -> Sign-in method.',
+      invalidConfigError: 'Les identifiants Firebase Authentication semblent invalides. Vérifiez les variables d’environnement VITE_FIREBASE_*.',
+      userDisabledError: 'Ce compte a été désactivé dans Firebase Authentication.',
+      missingVarsLabel: 'Variables d’environnement manquantes',
+      fallbackReader: 'Lecteur',
       genericAuthError: 'Impossible de finaliser la connexion Google pour le moment. Veuillez réessayer.',
     },
   },
@@ -833,6 +896,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       pageLabel: 'صفحة',
       watchVideo: 'مشاهدة الفيديو',
       openSource: 'فتح المصدر',
+      sourceShortNames: {
+        wikipedia: 'ويكيبيديا',
+        openalex: 'OpenAlex',
+        openlibrary: 'Open Library',
+        google: 'بحث جوجل',
+        facebook: 'فيسبوك',
+      },
+      sourceStatus: {
+        ok: 'نشط',
+        unconfigured: 'غير مفعّل',
+        unavailable: 'غير متاح',
+        error: 'خطأ',
+      },
     },
     knowledgePanel: {
       heading: 'لوحة المعرفة',
@@ -940,6 +1016,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       recommendedArticles: 'مقالات موصى بها',
       viewAllVideos: 'فتح مكتبة الفيديو',
       exploreDiscover: 'استكشاف أطلس المعرفة',
+      reportSingular: 'تقرير',
+      reportPlural: 'تقارير',
     },
     states: {
       loadingNews: 'جاري جلب التقارير الحية من المصادر الدولية...',
@@ -961,6 +1039,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       copyrightNotice:
         'احتراماً لحقوق النشر ودعماً للصحافة الأصلية، تعرض KnowledgeBooks ملخصاً موجزاً مع رابط مباشر للمقال الكامل لدى الناشر.',
       readOriginal: 'اقرأ المقال كاملاً في المصدر الأصلي',
+      readArticle: 'اقرأ المقال',
       relatedStories: 'تغطيات ذات صلة',
       verificationPanel: 'تقييم الموثوقية',
     },
@@ -1018,6 +1097,11 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       popupBlockedError: 'تم حظر النافذة المنبثقة من قِبل المتصفح. يرجى السماح بالنوافذ المنبثقة لهذا الموقع ثم المحاولة.',
       unauthorizedDomainError: 'هذا النطاق غير مصرح به بعد في Firebase Authentication. أضفه في Firebase Console -> Authentication -> Settings -> Authorized domains.',
       notConfiguredError: 'لم يتم إعداد Firebase Authentication بعد. يرجى إضافة متغيرات البيئة VITE_FIREBASE_* المطلوبة.',
+      providerDisabledError: 'تسجيل الدخول عبر Google غير مفعّل في Firebase Authentication. فعّل مزوّد Google من Firebase Console -> Authentication -> Sign-in method.',
+      invalidConfigError: 'بيانات إعداد Firebase Authentication غير صالحة. يرجى التحقق من متغيرات البيئة VITE_FIREBASE_*.',
+      userDisabledError: 'تم تعطيل هذا الحساب في Firebase Authentication.',
+      missingVarsLabel: 'متغيرات البيئة الناقصة',
+      fallbackReader: 'قارئ',
       genericAuthError: 'تعذّر إتمام تسجيل الدخول عبر Google حالياً. يرجى المحاولة مرة أخرى.',
     },
   },

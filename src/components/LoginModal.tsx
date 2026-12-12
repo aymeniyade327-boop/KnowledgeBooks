@@ -3,6 +3,7 @@ import { AlertCircle, Loader2, Lock, WifiOff } from 'lucide-react';
 import type { Language } from '../types.ts';
 import type { TranslationDictionary } from '../i18n.ts';
 import type { AuthErrorKey } from '../contexts/AuthContext.tsx';
+import { missingFirebaseEnvKeys } from '../lib/firebase.ts';
 import { KnowledgeBooksLogo } from './KnowledgeBooksLogo.tsx';
 
 interface LoginModalProps {
@@ -93,7 +94,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
             ) : (
               <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
             )}
-            <span>{activeErrorMessage}</span>
+            <div className="space-y-1 min-w-0">
+              <p>{activeErrorMessage}</p>
+              {!offline && authErrorKey === 'notConfiguredError' && missingFirebaseEnvKeys.length > 0 && (
+                <p className="font-mono-tabular text-[11px] text-amber-900 break-words">
+                  {t.auth.missingVarsLabel}: {missingFirebaseEnvKeys.join(', ')}
+                </p>
+              )}
+            </div>
           </div>
         )}
 

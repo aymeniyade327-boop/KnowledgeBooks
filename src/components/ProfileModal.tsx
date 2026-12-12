@@ -20,7 +20,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onSignOut,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
-  const displayName = user.displayName?.trim() || user.email?.split('@')[0] || 'Reader';
+  const displayName =
+    user.displayName?.trim() || user.email?.split('@')[0] || t.auth.fallbackReader;
   const email = user.email ?? '';
   const initial = displayName.charAt(0).toUpperCase();
 

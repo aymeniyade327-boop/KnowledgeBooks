@@ -11,15 +11,83 @@ interface DiscoverViewProps {
   onOpenVideos: () => void;
 }
 
-const TRUSTED_SOURCES = [
-  { name: 'BBC News / World / Science', domain: 'bbc.com', focus: 'World, Science, Tech, Business, Education' },
-  { name: 'NASA Breaking News', domain: 'nasa.gov', focus: 'Space Exploration & Astrophysics' },
-  { name: 'World Health Organization', domain: 'who.int', focus: 'Global Public Health' },
-  { name: 'France 24 (EN / FR / AR)', domain: 'france24.com', focus: 'International Affairs & Culture' },
-  { name: 'Al Jazeera (EN / AR)', domain: 'aljazeera.com', focus: 'Global & Middle East Coverage' },
-  { name: 'Le Monde & Futura-Sciences', domain: 'lemonde.fr', focus: 'Francophone Science, Tech & Economy' },
-  { name: 'The Conversation', domain: 'theconversation.com', focus: 'Academic Research & Education' },
-  { name: 'Ars Technica & ScienceDaily', domain: 'arstechnica.com', focus: 'Engineering & Peer-Reviewed Studies' },
+const TRUSTED_SOURCES: Array<{
+  name: string;
+  domain: string;
+  focus: Record<Language, string>;
+}> = [
+  {
+    name: 'BBC News / World / Science',
+    domain: 'bbc.com',
+    focus: {
+      en: 'World, Science, Tech, Business, Education',
+      fr: 'Monde, Sciences, Technologie, Économie, Éducation',
+      ar: 'العالم، العلوم، التكنولوجيا، الاقتصاد، التعليم',
+    },
+  },
+  {
+    name: 'NASA Breaking News',
+    domain: 'nasa.gov',
+    focus: {
+      en: 'Space Exploration & Astrophysics',
+      fr: 'Exploration spatiale et astrophysique',
+      ar: 'استكشاف الفضاء والفيزياء الفلكية',
+    },
+  },
+  {
+    name: 'World Health Organization',
+    domain: 'who.int',
+    focus: {
+      en: 'Global Public Health',
+      fr: 'Santé publique mondiale',
+      ar: 'الصحة العامة العالمية',
+    },
+  },
+  {
+    name: 'France 24 (EN / FR / AR)',
+    domain: 'france24.com',
+    focus: {
+      en: 'International Affairs & Culture',
+      fr: 'Affaires internationales et culture',
+      ar: 'الشؤون الدولية والثقافة',
+    },
+  },
+  {
+    name: 'Al Jazeera (EN / AR)',
+    domain: 'aljazeera.com',
+    focus: {
+      en: 'Global & Middle East Coverage',
+      fr: 'Couverture mondiale et Moyen-Orient',
+      ar: 'التغطية العالمية والشرق الأوسط',
+    },
+  },
+  {
+    name: 'Le Monde & Futura-Sciences',
+    domain: 'lemonde.fr',
+    focus: {
+      en: 'Francophone Science, Tech & Economy',
+      fr: 'Sciences, technologie et économie francophones',
+      ar: 'العلوم والتكنولوجيا والاقتصاد بالفرنسية',
+    },
+  },
+  {
+    name: 'The Conversation',
+    domain: 'theconversation.com',
+    focus: {
+      en: 'Academic Research & Education',
+      fr: 'Recherche universitaire et éducation',
+      ar: 'الأبحاث الأكاديمية والتعليم',
+    },
+  },
+  {
+    name: 'Ars Technica & ScienceDaily',
+    domain: 'arstechnica.com',
+    focus: {
+      en: 'Engineering & Peer-Reviewed Studies',
+      fr: 'Ingénierie et études scientifiques évaluées par les pairs',
+      ar: 'الهندسة والدراسات العلمية المحكّمة',
+    },
+  },
 ];
 
 export const DiscoverView: React.FC<DiscoverViewProps> = ({
@@ -213,7 +281,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
             <div key={src.domain} className="p-4 rounded-xl bg-white/5 border border-white/10 space-y-1.5">
               <p className="font-semibold text-sm text-white">{src.name}</p>
               <p className="font-mono-tabular text-xs text-blue-300">{src.domain}</p>
-              <p className="text-xs text-slate-300 leading-relaxed">{src.focus}</p>
+              <p className="text-xs text-slate-300 leading-relaxed">{src.focus[lang] || src.focus.en}</p>
             </div>
           ))}
         </div>

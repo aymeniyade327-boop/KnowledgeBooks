@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   signInWithPopup,
@@ -8,6 +8,7 @@ import {
 import {
   auth,
   googleProvider,
+  hasFirebaseInitError,
   isFirebaseConfigured,
   syncUserProfile,
 } from '../lib/firebase.ts';
@@ -19,6 +20,9 @@ export type AuthErrorKey =
   | 'popupBlockedError'
   | 'unauthorizedDomainError'
   | 'notConfiguredError'
+  | 'providerDisabledError'
+  | 'invalidConfigError'
+  | 'userDisabledError'
   | 'genericAuthError';
 
 interface AuthContextValue {
@@ -46,6 +50,11 @@ function mapFirebaseAuthError(error: unknown): AuthErrorKey {
     }
     if (code === 'auth/popup-blocked') return 'popupBlockedError';
     if (code === 'auth/unauthorized-domain') return 'unauthorizedDomainError';
+    if (code === 'auth/operation-not-allowed') return 'providerDisabledError';
+    if (code === 'auth/invalid-api-key' || code === 'auth/api-key-not-valid') {
+      return 'invalidConfigError';
+    }
+    if (code === 'auth/user-disabled') return 'userDisabledError';
   }
   return 'genericAuthError';
 }
@@ -54,6 +63,11 @@ export const AuthProvider: React.FC<{
   lang: Language;
   children: React.ReactNode;
 }> = ({ lang, children }) => {
+  const langRef = useRef<Language>(lang);
+  useEffect(() => {
+    langRef.current = lang;
+  }, [lang]);
+
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!isFirebaseConfigured || !auth);
   const [signingIn, setSigningIn] = useState(false);
@@ -61,7 +75,7 @@ export const AuthProvider: React.FC<{
     typeof navigator !== 'undefined' ? !navigator.onLine : false
   );
   const [authErrorKey, setAuthErrorKey] = useState<AuthErrorKey | null>(
-    isFirebaseConfigured ? null : 'notConfiguredError'
+    hasFirebaseInitError ? 'invalidConfigError' : isFirebaseConfigured ? null : 'notConfiguredError'
   );
 
   useEffect(() => {
@@ -99,7 +113,7 @@ export const AuthProvider: React.FC<{
             firebaseUser.displayName ?? '',
             firebaseUser.email ?? '',
             firebaseUser.photoURL,
-            lang
+            langRef.current
           ).catch((err) => {
             console.warn('Firestore profile sync skipped:', err);
           });
@@ -111,11 +125,15 @@ export const AuthProvider: React.FC<{
     );
 
     return () => unsubscribe();
-  }, [lang]);
+  }, []);
 
   const signInWithGoogle = useCallback(async (preferredLang: Language) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setAuthErrorKey('offlineError');
+      return;
+    }
+    if (hasFirebaseInitError) {
+      setAuthErrorKey('invalidConfigError');
       return;
     }
     if (!isFirebaseConfigured || !auth) {
