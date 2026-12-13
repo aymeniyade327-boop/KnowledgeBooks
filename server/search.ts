@@ -19,6 +19,9 @@ import {
   isIsraeliNewsItem,
   sanitizeHttpUrl,
 } from './feeds.ts';
+import { fetchWithRetry } from './fetch-retry.ts';
+import { fetchOpenAlexAutocompleteSuggestions, fetchOpenAlexWorks } from './openalex.ts';
+import { fetchOxfordAcademicResults, translateQueryKeywordsForOxford } from './oxford.ts';
 
 const SEARCH_USER_AGENT =
   'KnowledgeBooksSearch/2.0 (https://knowledgebooks.org; global educational search engine)';
@@ -61,6 +64,39 @@ function setBoundedCache<K, V>(map: Map<K, V>, key: K, val: V, maxSize: number):
   map.set(key, val);
 }
 
+function isRealEnvSecret(raw: string | undefined): string {
+  const val = raw?.trim() ?? '';
+  if (!val) return '';
+  if (/^(MY_|YOUR_|REPLACE_|CHANGE_ME|<)/i.test(val)) return '';
+  return val;
+}
+
+function isSafeExternalEndpoint(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    const host = u.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
+      host === '169.254.169.254' ||
+      host.endsWith('.internal') ||
+      host.endsWith('.local') ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function cleanSnippet(raw: unknown, maxLen = 260): string {
   if (typeof raw !== 'string') return '';
   const stripped = raw
@@ -90,7 +126,15 @@ function normalizeUrlForDedupe(rawUrl: string): string {
   try {
     const u = new URL(rawUrl);
     const host = u.hostname.replace(/^www\./, '').toLowerCase();
-    const dropParams = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid'];
+    const dropParams = [
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_term',
+      'utm_content',
+      'fbclid',
+      'gclid',
+    ];
     for (const p of dropParams) {
       u.searchParams.delete(p);
     }
@@ -109,6 +153,26 @@ function normalizeTitleKey(title: string): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 90);
+}
+
+function extractYoutubeIdFromUrl(rawUrl: string): string | undefined {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'youtube.com' || host === 'm.youtube.com') {
+      const v = u.searchParams.get('v');
+      if (v && /^[A-Za-z0-9_-]{6,20}$/.test(v)) return v;
+      const parts = u.pathname.split('/').filter(Boolean);
+      if ((parts[0] === 'embed' || parts[0] === 'shorts') && parts[1]) return parts[1];
+    }
+    if (host === 'youtu.be') {
+      const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+      if (id && /^[A-Za-z0-9_-]{6,20}$/.test(id)) return id;
+    }
+  } catch {
+    // Ignore parse error
+  }
+  return undefined;
 }
 
 interface QueryAnalysis {
@@ -150,7 +214,6 @@ export function analyzeSearchQuery(rawQuery: string): QueryAnalysis {
   const isLongQuestion = words.length >= 5 || hasQuestionMark || startsWithQuestion;
 
   let stripped = clean.replace(/[?؟!.,;:«»"“”()[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
-  // Strip up to 2 leading question phrases (e.g., "Explain how does...") without capping word count
   for (let i = 0; i < 2; i++) {
     const next = stripped.replace(QUESTION_PREFIX_RE, '').trim();
     if (next.length >= 2 && next !== stripped) {
@@ -162,7 +225,6 @@ export function analyzeSearchQuery(rawQuery: string): QueryAnalysis {
 
   const strippedTokens = stripped.split(/\s+/).filter(Boolean);
   const meaningful = strippedTokens.filter((tok) => !FILLER_TOKENS.has(tok.toLowerCase()));
-  // Preserve ALL meaningful tokens — never impose any 3-word or 6-word cap
   const coreQuery =
     meaningful.length >= 2
       ? meaningful.join(' ')
@@ -188,15 +250,15 @@ export function analyzeSearchQuery(rawQuery: string): QueryAnalysis {
     );
 
   const science =
-    /\b(science|physics|chemistry|biology|astronomy|quantum|space|planet|dna|gene|climate|energy|math|mathematics|theorem|research|study|medicine|health)\b/i.test(
+    /\b(science|physics|chemistry|biology|astronomy|quantum|space|planet|dna|gene|climate|energy|math|mathematics|theorem|research|study|medicine|health|oxford|thesis|paper|academic|journal)\b/i.test(
       lower
     ) ||
-    /(علوم|علم|فيزياء|كيمياء|أحياء|فلك|فضاء|كمومية|نسبية|جينات|طاقة|رياضيات|نظرية|بحث علمي|طب|صحة|مناخ|science|physique|chimie|biologie|astronomie|quantique|énergie|climat)/i.test(
+    /(علوم|علم|فيزياء|كيمياء|أحياء|فلك|فضاء|كمومية|نسبية|جينات|طاقة|رياضيات|نظرية|بحث علمي|أكاديمي|جامعة|أطروحة|طب|صحة|مناخ|science|physique|chimie|biologie|astronomie|quantique|énergie|climat|recherche|université|thèse)/i.test(
       lower
     );
 
   const books =
-    /\b(book|books|novel|author|literature|isbn|edition|read|biography)\b/i.test(lower) ||
+    /\b(book|books|novel|author|literature|isbn|edition|read|biography|monograph)\b/i.test(lower) ||
     /(كتاب|كتب|رواية|مؤلف|أدب|مكتبة|سيرة|livre|livres|roman|auteur|littérature)/i.test(lower);
 
   const news =
@@ -296,50 +358,37 @@ export async function getAutocompleteSuggestions(
     return cached.data;
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
   try {
-    const openAlexUrl = `https://api.openalex.org/autocomplete?q=${encodeURIComponent(q)}`;
     const openLibUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=3&fields=key,title,author_name`;
+    const crossrefUrl = `https://api.crossref.org/works?query=${encodeURIComponent(q)}&rows=3&select=DOI,title,URL,container-title`;
 
-    const [oaRes, olRes] = await Promise.all([
-      fetch(openAlexUrl, {
-        signal: controller.signal,
+    const [oaItems, olRes, crRes] = await Promise.all([
+      fetchOpenAlexAutocompleteSuggestions(q).catch(() => []),
+      fetchWithRetry(openLibUrl, {
         headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+        timeoutMs: 2800,
+        maxRetries: 0,
       }).catch(() => null),
-      fetch(openLibUrl, {
-        signal: controller.signal,
+      fetchWithRetry(crossrefUrl, {
         headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+        timeoutMs: 2800,
+        maxRetries: 0,
       }).catch(() => null),
     ]);
 
     const suggestions: SuggestResponse['suggestions'] = [];
     const seenTitles = new Set<string>();
 
-    if (oaRes && oaRes.ok) {
-      const data = (await oaRes.json()) as {
-        results?: Array<{
-          id?: string;
-          display_name?: string;
-          hint?: string;
-          entity_type?: string;
-        }>;
-      };
-      for (const item of data.results ?? []) {
-        const title = item.display_name?.trim();
-        const url = sanitizeHttpUrl(item.id);
-        if (!title || !url || /(wikipedia|wikidata|wikinews)\.org/i.test(url)) continue;
-        const key = title.toLowerCase();
-        if (seenTitles.has(key)) continue;
-        seenTitles.add(key);
-        const hint = cleanSnippet(item.hint || item.entity_type || 'OpenAlex', 90);
-        suggestions.push({ title, description: hint, url });
-        if (suggestions.length >= 6) break;
-      }
+    for (const item of oaItems) {
+      const key = item.title.toLowerCase();
+      if (seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      suggestions.push(item);
+      if (suggestions.length >= 6) break;
     }
 
-    if (suggestions.length < 6 && olRes && olRes.ok) {
-      const olData = (await olRes.json()) as {
+    if (suggestions.length < 6 && olRes && olRes.ok && olRes.response) {
+      const olData = (await olRes.response.json()) as {
         docs?: Array<{ key?: string; title?: string; author_name?: string[] }>;
       };
       for (const book of olData.docs ?? []) {
@@ -358,6 +407,26 @@ export async function getAutocompleteSuggestions(
       }
     }
 
+    if (suggestions.length < 6 && crRes && crRes.ok && crRes.response) {
+      const crData = (await crRes.response.json()) as {
+        message?: { items?: Array<{ title?: string[]; URL?: string; DOI?: string; 'container-title'?: string[] }> };
+      };
+      for (const work of crData.message?.items ?? []) {
+        const title = cleanSnippet(work.title?.[0] || '', 110);
+        const url = sanitizeHttpUrl(work.URL || (work.DOI ? `https://doi.org/${work.DOI}` : ''));
+        if (!title || !url) continue;
+        const key = title.toLowerCase();
+        if (seenTitles.has(key)) continue;
+        seenTitles.add(key);
+        suggestions.push({
+          title,
+          description: cleanSnippet(work['container-title']?.[0] || 'Crossref', 90),
+          url,
+        });
+        if (suggestions.length >= 7) break;
+      }
+    }
+
     const payload = { query: q, suggestions };
     if (suggestions.length > 0) {
       setBoundedCache(suggestCache, cacheKey, { timestamp: Date.now(), data: payload }, MAX_SUGGEST_CACHE);
@@ -365,36 +434,339 @@ export async function getAutocompleteSuggestions(
     return payload;
   } catch {
     return { query: q, suggestions: [] };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
-async function fetchWikimediaImages(query: string, lang: Language): Promise<{
+async function fetchBraveSearch(
+  query: string,
+  lang: Language,
+  category: SearchCategory,
+  page = 1
+): Promise<{
+  status: 'ok' | 'unconfigured' | 'rate_limited' | 'unavailable' | 'error';
+  message?: string;
+  results: SearchResultItem[];
+}> {
+  const apiKey = isRealEnvSecret(process.env.BRAVE_SEARCH_API_KEY);
+  if (!apiKey) {
+    return {
+      status: 'unconfigured',
+      message:
+        lang === 'fr'
+          ? 'Brave Search API n’est pas configuré sur ce serveur (BRAVE_SEARCH_API_KEY).'
+          : lang === 'ar'
+            ? 'محرك Brave Search API غير مفعّل على الخادم حالياً (يتطلب BRAVE_SEARCH_API_KEY).'
+            : 'Brave Search API is not configured on this server (requires BRAVE_SEARCH_API_KEY).',
+      results: [],
+    };
+  }
+
+  let endpointPath = 'https://api.search.brave.com/res/v1/web/search';
+  if (category === 'images') endpointPath = 'https://api.search.brave.com/res/v1/images/search';
+  else if (category === 'videos') endpointPath = 'https://api.search.brave.com/res/v1/videos/search';
+  else if (category === 'news') endpointPath = 'https://api.search.brave.com/res/v1/news/search';
+
+  const endpoint = new URL(endpointPath);
+  let effectiveQuery = query;
+  if (category === 'academic' || category === 'science') effectiveQuery = `${query} research study`;
+  else if (category === 'programming') effectiveQuery = `${query} programming documentation`;
+  else if (category === 'books') effectiveQuery = `${query} book`;
+  else if (category === 'education') effectiveQuery = `${query} education`;
+  else if (category === 'technology') effectiveQuery = `${query} technology`;
+
+  endpoint.searchParams.set('q', effectiveQuery);
+  endpoint.searchParams.set('count', '12');
+  endpoint.searchParams.set('offset', String(Math.max(0, Math.min(9, page - 1))));
+  endpoint.searchParams.set('safesearch', 'moderate');
+  endpoint.searchParams.set('search_lang', lang);
+
+  const res = await fetchWithRetry(endpoint.toString(), {
+    headers: {
+      'Accept': 'application/json',
+      'Accept-Encoding': 'gzip',
+      'X-Subscription-Token': apiKey,
+      'User-Agent': SEARCH_USER_AGENT,
+    },
+    timeoutMs: 4500,
+    maxRetries: 2,
+  });
+
+  if (!res.ok || !res.response) {
+    if (res.rateLimited || res.status === 429) {
+      return {
+        status: 'rate_limited',
+        message:
+          lang === 'fr'
+            ? 'Brave Search API a atteint sa limite de requêtes (HTTP 429).'
+            : lang === 'ar'
+              ? 'بلغت واجهة Brave Search API الحد الأقصى للطلبات مؤقتاً (HTTP 429).'
+              : 'Brave Search API rate limit reached (HTTP 429).',
+        results: [],
+      };
+    }
+    if (res.status === 401 || res.status === 403) {
+      return {
+        status: 'error',
+        message:
+          lang === 'fr'
+            ? 'Clé Brave Search API invalide ou non autorisée.'
+            : lang === 'ar'
+              ? 'مفتاح Brave Search API غير صالح أو غير مصرح به على الخادم.'
+              : 'Brave Search API key was rejected (HTTP 401/403).',
+        results: [],
+      };
+    }
+    return {
+      status: 'unavailable',
+      message:
+        lang === 'fr'
+          ? 'Brave Search API est momentanément indisponible.'
+          : lang === 'ar'
+            ? 'تعذّر الوصول إلى Brave Search API مؤقتاً.'
+            : 'Brave Search API is temporarily unavailable.',
+      results: [],
+    };
+  }
+
+  try {
+    const json = (await res.response.json()) as {
+      web?: {
+        results?: Array<{
+          title?: string;
+          url?: string;
+          description?: string;
+          age?: string;
+          page_age?: string;
+          thumbnail?: { src?: string };
+        }>;
+      };
+      results?: Array<{
+        title?: string;
+        url?: string;
+        description?: string;
+        age?: string;
+        page_age?: string;
+        thumbnail?: { src?: string };
+        properties?: { url?: string };
+        meta_url?: { hostname?: string };
+      }>;
+    };
+
+    const rawList =
+      category === 'web' ||
+      category === 'all' ||
+      category === 'academic' ||
+      category === 'programming' ||
+      category === 'books' ||
+      category === 'science' ||
+      category === 'education' ||
+      category === 'technology'
+        ? json.web?.results ?? json.results ?? []
+        : json.results ?? [];
+
+    const mapped: SearchResultItem[] = rawList
+      .map((item, idx): SearchResultItem | null => {
+        const targetUrl = sanitizeHttpUrl(
+          category === 'images' ? (item as { properties?: { url?: string } }).properties?.url || item.url : item.url
+        );
+        if (!targetUrl || !item.title) return null;
+        const domain = getDomain(targetUrl);
+        const imageUrl = sanitizeHttpUrl(
+          category === 'images'
+            ? item.url || item.thumbnail?.src
+            : item.thumbnail?.src
+        );
+        const rawDate = item.page_age || item.age;
+        const parsedDate =
+          rawDate && !Number.isNaN(Date.parse(rawDate)) ? new Date(rawDate).toISOString() : undefined;
+        const desc = cleanSnippet(item.description || item.title, 250);
+        const youtubeId = extractYoutubeIdFromUrl(targetUrl);
+
+        return {
+          id: `brave-${crypto.createHash('sha1').update(targetUrl).digest('hex').slice(0, 12)}`,
+          title: cleanSnippet(item.title, 180),
+          description: desc || item.title,
+          url: targetUrl,
+          domain,
+          sourceName: `Brave Search · ${domain}`,
+          sourceKind: 'brave',
+          category: youtubeId ? 'videos' : category === 'all' ? 'web' : category,
+          imageUrl,
+          publishedAt: parsedDate,
+          verificationStatus: 'verified',
+          youtubeId,
+          relevanceScore: computeRelevance(query, query, item.title, desc, 47 - idx),
+        };
+      })
+      .filter((x): x is SearchResultItem => x !== null);
+
+    return { status: 'ok', results: mapped };
+  } catch {
+    return {
+      status: 'unavailable',
+      message: 'Failed to parse Brave Search API response.',
+      results: [],
+    };
+  }
+}
+
+async function fetchSearXNG(
+  query: string,
+  lang: Language,
+  category: SearchCategory,
+  page = 1
+): Promise<{
+  status: 'ok' | 'unconfigured' | 'rate_limited' | 'unavailable' | 'error';
+  message?: string;
+  results: SearchResultItem[];
+}> {
+  const candidates = [
+    process.env.SEARXNG_URL,
+    ...(process.env.SEARXNG_URLS ? process.env.SEARXNG_URLS.split(',') : []),
+  ]
+    .map((u) => isRealEnvSecret(u).replace(/\/+$/, ''))
+    .filter((u) => Boolean(u) && isSafeExternalEndpoint(u));
+
+  const uniqueInstances = Array.from(new Set(candidates));
+  if (uniqueInstances.length === 0) {
+    return {
+      status: 'unconfigured',
+      message:
+        lang === 'fr'
+          ? 'Aucune instance SearXNG JSON n’est configurée sur ce serveur (SEARXNG_URL).'
+          : lang === 'ar'
+            ? 'لا يوجد خادم SearXNG مفعّل بصيغة JSON على الخادم حالياً (يتطلب SEARXNG_URL).'
+            : 'No JSON-enabled SearXNG instance is configured on this server (requires SEARXNG_URL).',
+      results: [],
+    };
+  }
+
+  const catMap: Partial<Record<SearchCategory, string>> = {
+    images: 'images',
+    videos: 'videos',
+    news: 'news',
+    science: 'science',
+    academic: 'science',
+    programming: 'it',
+    technology: 'it',
+  };
+
+  let lastStatus: 'rate_limited' | 'unavailable' | 'error' = 'unavailable';
+
+  for (const baseUrl of uniqueInstances.slice(0, 3)) {
+    const endpoint = new URL(`${baseUrl}/search`);
+    endpoint.searchParams.set('q', query);
+    endpoint.searchParams.set('format', 'json');
+    endpoint.searchParams.set('language', lang);
+    endpoint.searchParams.set('pageno', String(Math.max(1, page)));
+    endpoint.searchParams.set('safesearch', '1');
+    if (catMap[category]) {
+      endpoint.searchParams.set('categories', catMap[category]!);
+    }
+
+    const res = await fetchWithRetry(endpoint.toString(), {
+      headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+      timeoutMs: 4200,
+      maxRetries: 1,
+    });
+
+    if (!res.ok || !res.response) {
+      if (res.rateLimited || res.status === 429) lastStatus = 'rate_limited';
+      else if (res.status === 403) lastStatus = 'error';
+      continue;
+    }
+
+    try {
+      const json = (await res.response.json()) as {
+        results?: Array<{
+          url?: string;
+          title?: string;
+          content?: string;
+          engine?: string;
+          engines?: string[];
+          publishedDate?: string;
+          img_src?: string;
+          thumbnail?: string;
+        }>;
+      };
+
+      const mapped: SearchResultItem[] = (json.results ?? [])
+        .slice(0, 15)
+        .map((item, idx): SearchResultItem | null => {
+          const targetUrl = sanitizeHttpUrl(item.url);
+          if (!targetUrl || !item.title) return null;
+          const domain = getDomain(targetUrl);
+          const engineLabel = item.engine || item.engines?.[0] || domain;
+          const parsedDate =
+            item.publishedDate && !Number.isNaN(Date.parse(item.publishedDate))
+              ? new Date(item.publishedDate).toISOString()
+              : undefined;
+          const desc = cleanSnippet(item.content || item.title, 250);
+          const imageUrl = sanitizeHttpUrl(item.img_src || item.thumbnail);
+          const youtubeId = extractYoutubeIdFromUrl(targetUrl);
+
+          return {
+            id: `searx-${crypto.createHash('sha1').update(targetUrl).digest('hex').slice(0, 12)}`,
+            title: cleanSnippet(item.title, 180),
+            description: desc || item.title,
+            url: targetUrl,
+            domain,
+            sourceName: `SearXNG · ${engineLabel}`,
+            sourceKind: 'searxng',
+            category: youtubeId ? 'videos' : category === 'all' ? 'web' : category,
+            imageUrl,
+            publishedAt: parsedDate,
+            verificationStatus: 'verified',
+            youtubeId,
+            relevanceScore: computeRelevance(query, query, item.title, desc, 43 - idx),
+          };
+        })
+        .filter((x): x is SearchResultItem => x !== null);
+
+      return { status: 'ok', results: mapped };
+    } catch {
+      lastStatus = 'unavailable';
+    }
+  }
+
+  return {
+    status: lastStatus,
+    message:
+      lastStatus === 'rate_limited'
+        ? 'Configured SearXNG instance is temporarily rate-limited.'
+        : 'Configured SearXNG instance did not return valid JSON results.',
+    results: [],
+  };
+}
+
+async function fetchWikimediaImages(
+  query: string,
+  lang: Language
+): Promise<{
   ok: boolean;
   results: SearchResultItem[];
 }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
-  try {
-    const url = new URL('https://commons.wikimedia.org/w/api.php');
-    url.searchParams.set('action', 'query');
-    url.searchParams.set('generator', 'search');
-    url.searchParams.set('gsrnamespace', '6');
-    url.searchParams.set('gsrsearch', query);
-    url.searchParams.set('gsrlimit', '10');
-    url.searchParams.set('prop', 'imageinfo|info');
-    url.searchParams.set('iiprop', 'url|mime|extmetadata|timestamp');
-    url.searchParams.set('iiurlwidth', '640');
-    url.searchParams.set('inprop', 'url');
-    url.searchParams.set('format', 'json');
+  const url = new URL('https://commons.wikimedia.org/w/api.php');
+  url.searchParams.set('action', 'query');
+  url.searchParams.set('generator', 'search');
+  url.searchParams.set('gsrnamespace', '6');
+  url.searchParams.set('gsrsearch', query);
+  url.searchParams.set('gsrlimit', '10');
+  url.searchParams.set('prop', 'imageinfo|info');
+  url.searchParams.set('iiprop', 'url|mime|extmetadata|timestamp');
+  url.searchParams.set('iiurlwidth', '640');
+  url.searchParams.set('inprop', 'url');
+  url.searchParams.set('format', 'json');
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
-      headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
-    });
-    if (!res.ok) return { ok: false, results: [] };
-    const data = (await res.json()) as {
+  const res = await fetchWithRetry(url.toString(), {
+    headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+    timeoutMs: 4500,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) return { ok: false, results: [] };
+
+  try {
+    const data = (await res.response.json()) as {
       query?: {
         pages?: Record<
           string,
@@ -453,8 +825,6 @@ async function fetchWikimediaImages(query: string, lang: Language): Promise<{
     return { ok: true, results: items };
   } catch {
     return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
@@ -464,68 +834,96 @@ async function fetchGoogleCustomSearch(
   category: SearchCategory,
   page = 1
 ): Promise<{
-  status: 'ok' | 'unconfigured' | 'error';
+  status: 'ok' | 'unconfigured' | 'rate_limited' | 'error';
   message?: string;
   results: SearchResultItem[];
 }> {
-  const apiKey = process.env.GOOGLE_CSE_API_KEY?.trim();
-  const cx = process.env.GOOGLE_CSE_CX?.trim();
+  const apiKey =
+    isRealEnvSecret(process.env.GOOGLE_API_KEY) || isRealEnvSecret(process.env.GOOGLE_CSE_API_KEY);
+  const cx =
+    isRealEnvSecret(process.env.GOOGLE_CSE_ID) || isRealEnvSecret(process.env.GOOGLE_CSE_CX);
+
   if (!apiKey || !cx) {
+    const missingDesc = !apiKey && !cx
+      ? 'GOOGLE_API_KEY & GOOGLE_CSE_ID'
+      : !apiKey
+        ? 'GOOGLE_API_KEY'
+        : 'GOOGLE_CSE_ID';
     return {
       status: 'unconfigured',
       message:
         lang === 'fr'
-          ? 'Google Programmable Search Engine n’est pas configuré sur ce serveur.'
+          ? `Google Programmable Search Engine n’est pas configuré (${missingDesc}).`
           : lang === 'ar'
-            ? 'محرك بحث جوجل المخصص غير مفعّل على الخادم حالياً.'
-            : 'Google Programmable Search Engine is not configured on this server.',
+            ? `محرك بحث جوجل المخصص غير مفعّل على الخادم (${missingDesc}).`
+            : `Google Programmable Search Engine is not configured (${missingDesc}).`,
       results: [],
     };
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
-  try {
-    const endpoint = new URL('https://www.googleapis.com/customsearch/v1');
-    endpoint.searchParams.set('key', apiKey);
-    endpoint.searchParams.set('cx', cx);
-    endpoint.searchParams.set('num', '10');
-    const startOffset = Math.min(91, Math.max(1, (page - 1) * 10 + 1));
-    endpoint.searchParams.set('start', String(startOffset));
-    endpoint.searchParams.set('hl', lang);
-    endpoint.searchParams.set('safe', 'active');
+  const endpoint = new URL('https://www.googleapis.com/customsearch/v1');
+  endpoint.searchParams.set('key', apiKey);
+  endpoint.searchParams.set('cx', cx);
+  endpoint.searchParams.set('num', '10');
+  const startOffset = Math.min(91, Math.max(1, (page - 1) * 10 + 1));
+  endpoint.searchParams.set('start', String(startOffset));
+  endpoint.searchParams.set('hl', lang);
+  endpoint.searchParams.set('safe', 'active');
 
-    let effectiveQuery = query;
-    if (category === 'images') {
-      endpoint.searchParams.set('searchType', 'image');
-    } else if (category === 'science') {
-      effectiveQuery = `${query} science research`;
-    } else if (category === 'education') {
-      effectiveQuery = `${query} education`;
-    } else if (category === 'technology') {
-      effectiveQuery = `${query} technology`;
-    } else if (category === 'books') {
-      effectiveQuery = `${query} book`;
-    } else if (category === 'videos') {
-      effectiveQuery = `${query} video documentary`;
-    }
-    endpoint.searchParams.set('q', effectiveQuery);
+  let effectiveQuery = query;
+  if (category === 'images') {
+    endpoint.searchParams.set('searchType', 'image');
+  } else if (category === 'science' || category === 'academic') {
+    effectiveQuery = `${query} science research`;
+  } else if (category === 'education') {
+    effectiveQuery = `${query} education`;
+  } else if (category === 'technology' || category === 'programming') {
+    effectiveQuery = `${query} technology programming`;
+  } else if (category === 'books') {
+    effectiveQuery = `${query} book`;
+  } else if (category === 'videos') {
+    effectiveQuery = `${query} video documentary`;
+  }
+  endpoint.searchParams.set('q', effectiveQuery);
 
-    const res = await fetch(endpoint.toString(), { signal: controller.signal });
-    if (!res.ok) {
+  const res = await fetchWithRetry(endpoint.toString(), {
+    headers: { Accept: 'application/json' },
+    timeoutMs: 4500,
+    maxRetries: 1,
+  });
+
+  if (!res.ok || !res.response) {
+    if (res.rateLimited || res.status === 429) {
       return {
-        status: 'error',
+        status: 'rate_limited',
         message:
           lang === 'fr'
-            ? `Google Programmable Search a renvoyé le code HTTP ${res.status}.`
+            ? 'Google Custom Search a atteint le quota quotidien (HTTP 429).'
             : lang === 'ar'
-              ? `أرجع بحث جوجل المخصص رمز الحالة HTTP ${res.status}.`
-              : `Google Programmable Search returned HTTP ${res.status}.`,
+              ? 'تم بلوغ حد الحصة اليومية لبحث جوجل المخصص (HTTP 429).'
+              : 'Google Custom Search quota exceeded (HTTP 429).',
         results: [],
       };
     }
+    return {
+      status: 'error',
+      message: res.timedOut
+        ? lang === 'fr'
+          ? 'La requête Google Programmable Search a expiré.'
+          : lang === 'ar'
+            ? 'انتهت مهلة طلب بحث جوجل المخصص.'
+            : 'Google Programmable Search request timed out.'
+        : lang === 'fr'
+          ? `Google Programmable Search a renvoyé le code HTTP ${res.status || 'network'}.`
+          : lang === 'ar'
+            ? `أرجع بحث جوجل المخصص رمز الحالة HTTP ${res.status || 'network'}.`
+            : `Google Programmable Search returned HTTP ${res.status || 'network'}.`,
+      results: [],
+    };
+  }
 
-    const json = (await res.json()) as {
+  try {
+    const json = (await res.response.json()) as {
       items?: Array<{
         title: string;
         link: string;
@@ -557,8 +955,10 @@ async function fetchGoogleCustomSearch(
           meta?.['og:updated_time'] ||
           meta?.pubdate ||
           meta?.date;
-        const parsedDate = rawDate && !Number.isNaN(Date.parse(rawDate)) ? new Date(rawDate).toISOString() : undefined;
+        const parsedDate =
+          rawDate && !Number.isNaN(Date.parse(rawDate)) ? new Date(rawDate).toISOString() : undefined;
         const description = cleanSnippet(item.snippet || item.title, 250);
+        const youtubeId = extractYoutubeIdFromUrl(safeUrl);
         return {
           id: `google-${crypto.createHash('sha1').update(safeUrl).digest('hex').slice(0, 12)}`,
           title: item.title,
@@ -572,10 +972,11 @@ async function fetchGoogleCustomSearch(
                 ? `Recherche Google · ${domain}`
                 : `Google Search · ${domain}`,
           sourceKind: 'google',
-          category,
+          category: category === 'all' ? 'web' : category,
           imageUrl,
           publishedAt: parsedDate,
           verificationStatus: 'verified',
+          youtubeId,
           relevanceScore: computeRelevance(query, query, item.title, description, 48 - idx),
         };
       })
@@ -585,44 +986,42 @@ async function fetchGoogleCustomSearch(
   } catch {
     return {
       status: 'error',
-      message:
-        lang === 'fr'
-          ? 'La requête Google Programmable Search a expiré.'
-          : lang === 'ar'
-            ? 'انتهت مهلة طلب بحث جوجل المخصص.'
-            : 'Google Programmable Search request timed out.',
+      message: 'Failed to parse Google Programmable Search JSON response.',
       results: [],
     };
-  } finally {
-    clearTimeout(timeout);
   }
 }
 
 async function fetchGoogleBooks(
   query: string,
   lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3800);
+): Promise<{ status: 'ok' | 'rate_limited' | 'unavailable'; results: SearchResultItem[] }> {
+  const url = new URL('https://www.googleapis.com/books/v1/volumes');
+  url.searchParams.set('q', query);
+  url.searchParams.set('maxResults', '8');
+  url.searchParams.set('printType', 'books');
+  const apiKey =
+    isRealEnvSecret(process.env.GOOGLE_BOOKS_API_KEY) ||
+    isRealEnvSecret(process.env.GOOGLE_API_KEY) ||
+    isRealEnvSecret(process.env.GOOGLE_CSE_API_KEY);
+  if (apiKey) {
+    url.searchParams.set('key', apiKey);
+  }
+
+  const res = await fetchWithRetry(url.toString(), {
+    headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+    timeoutMs: 4200,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) {
+    return {
+      status: res.rateLimited ? 'rate_limited' : 'unavailable',
+      results: [],
+    };
+  }
+
   try {
-    const url = new URL('https://www.googleapis.com/books/v1/volumes');
-    url.searchParams.set('q', query);
-    url.searchParams.set('maxResults', '6');
-    url.searchParams.set('printType', 'books');
-    const apiKey = process.env.GOOGLE_BOOKS_API_KEY?.trim() || process.env.GOOGLE_CSE_API_KEY?.trim();
-    if (apiKey) {
-      url.searchParams.set('key', apiKey);
-    }
-
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
-      headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
-    });
-    if (!res.ok) {
-      return { ok: false, results: [] };
-    }
-
-    const data = (await res.json()) as {
+    const data = (await res.response.json()) as {
       items?: Array<{
         id: string;
         volumeInfo?: {
@@ -676,103 +1075,9 @@ async function fetchGoogleBooks(
       })
       .filter((x): x is SearchResultItem => x !== null);
 
-    return { ok: true, results: mapped };
+    return { status: 'ok', results: mapped };
   } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-async function fetchOpenAlexWorks(
-  query: string,
-  category: SearchCategory,
-  lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
-  try {
-    const url = new URL('https://api.openalex.org/works');
-    url.searchParams.set('search', query);
-    url.searchParams.set('per-page', '8');
-    url.searchParams.set(
-      'select',
-      'id,title,publication_year,publication_date,doi,primary_location,authorships,cited_by_count'
-    );
-
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
-      headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
-    });
-    if (!res.ok) throw new Error(`OpenAlex HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      results?: Array<{
-        id: string;
-        title?: string;
-        publication_year?: number;
-        publication_date?: string;
-        doi?: string;
-        cited_by_count?: number;
-        primary_location?: {
-          landing_page_url?: string;
-          source?: { display_name?: string };
-        };
-        authorships?: Array<{ author?: { display_name?: string } }>;
-      }>;
-    };
-
-    const mapped: SearchResultItem[] = (data.results ?? [])
-      .map((work): SearchResultItem | null => {
-        if (!work.title) return null;
-        const link = sanitizeHttpUrl(
-          work.primary_location?.landing_page_url || work.doi || work.id
-        );
-        if (!link) return null;
-        const authors = (work.authorships ?? [])
-          .slice(0, 3)
-          .map((a) => a.author?.display_name)
-          .filter(Boolean)
-          .join(', ');
-        const venue = work.primary_location?.source?.display_name || 'OpenAlex';
-        const year = work.publication_year ? String(work.publication_year) : '';
-        const citationsLabel = lang === 'ar' ? 'استشهاد' : 'citations';
-        const citations =
-          typeof work.cited_by_count === 'number' ? `${work.cited_by_count} ${citationsLabel}` : '';
-        const fallbackDesc =
-          lang === 'fr'
-            ? 'Publication scientifique évaluée par les pairs (OpenAlex).'
-            : lang === 'ar'
-              ? 'ورقة علمية محكّمة مفهرسة عبر OpenAlex.'
-              : 'Peer-reviewed scientific literature indexed by OpenAlex.';
-        const desc = [authors, venue, year, citations].filter(Boolean).join(' · ');
-        const publishedAt = work.publication_date
-          ? `${work.publication_date}T00:00:00.000Z`
-          : work.publication_year
-            ? `${work.publication_year}-01-01T00:00:00.000Z`
-            : undefined;
-        return {
-          id: `openalex-${crypto.createHash('sha1').update(work.id).digest('hex').slice(0, 12)}`,
-          title: work.title,
-          description: desc || fallbackDesc,
-          url: link,
-          domain: getDomain(link),
-          sourceName: `OpenAlex · ${venue}`,
-          sourceKind: 'openalex',
-          category: category === 'technology' ? 'technology' : 'science',
-          imageUrl: null,
-          publishedAt,
-          verificationStatus: 'verified',
-          authorOrChannel: authors || undefined,
-          relevanceScore: computeRelevance(query, query, work.title, desc, 36),
-        };
-      })
-      .filter((x): x is SearchResultItem => x !== null);
-
-    return { ok: true, results: mapped };
-  } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+    return { status: 'unavailable', results: [] };
   }
 }
 
@@ -780,358 +1085,405 @@ async function fetchCrossrefWorks(
   query: string,
   category: SearchCategory,
   lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
-  try {
+): Promise<{ status: 'ok' | 'rate_limited' | 'unavailable'; results: SearchResultItem[] }> {
+  const candidates = await translateQueryKeywordsForOxford(query, lang);
+
+  for (const candidateQ of candidates) {
     const url = new URL('https://api.crossref.org/works');
-    url.searchParams.set('query', query);
-    url.searchParams.set('rows', '6');
+    url.searchParams.set('query', candidateQ);
+    url.searchParams.set('rows', '8');
     url.searchParams.set(
       'select',
       'DOI,title,author,published-print,published-online,created,container-title,publisher,URL,type'
     );
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
+    const res = await fetchWithRetry(url.toString(), {
       headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+      timeoutMs: 4500,
+      maxRetries: 2,
     });
-    if (!res.ok) throw new Error(`Crossref HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      message?: {
-        items?: Array<{
-          DOI?: string;
-          title?: string[];
-          URL?: string;
-          publisher?: string;
-          type?: string;
-          'container-title'?: string[];
-          author?: Array<{ given?: string; family?: string }>;
-          'published-online'?: { 'date-parts'?: number[][] };
-          'published-print'?: { 'date-parts'?: number[][] };
-          created?: { 'date-time'?: string };
-        }>;
-      };
-    };
 
-    const mapped: SearchResultItem[] = (data.message?.items ?? [])
-      .map((item, idx): SearchResultItem | null => {
-        const title = item.title?.[0];
-        const link = sanitizeHttpUrl(item.URL || (item.DOI ? `https://doi.org/${item.DOI}` : undefined));
-        if (!title || !link) return null;
-        const authors = (item.author ?? [])
-          .slice(0, 3)
-          .map((a) => [a.given, a.family].filter(Boolean).join(' '))
-          .filter(Boolean)
-          .join(', ');
-        const venue = item['container-title']?.[0] || item.publisher || 'Crossref';
-        const parts =
-          item['published-online']?.['date-parts']?.[0] ??
-          item['published-print']?.['date-parts']?.[0];
-        let publishedAt: string | undefined;
-        let yearStr = '';
-        if (parts && parts[0]) {
-          yearStr = String(parts[0]);
-          const m = String(parts[1] || 1).padStart(2, '0');
-          const d = String(parts[2] || 1).padStart(2, '0');
-          publishedAt = `${yearStr}-${m}-${d}T00:00:00.000Z`;
-        } else if (item.created?.['date-time']) {
-          publishedAt = item.created['date-time'];
-          yearStr = publishedAt.slice(0, 4);
-        }
-        const desc = [authors, venue, yearStr, item.DOI ? `DOI: ${item.DOI}` : '']
-          .filter(Boolean)
-          .join(' · ');
-        return {
-          id: `crossref-${crypto.createHash('sha1').update(link).digest('hex').slice(0, 12)}`,
-          title: cleanSnippet(title, 180),
-          description:
-            desc ||
-            (lang === 'ar'
-              ? 'مرجع أكاديمي موثق عبر Crossref.'
-              : lang === 'fr'
-                ? 'Référence académique Crossref.'
-                : 'Academic publication indexed by Crossref.'),
-          url: link,
-          domain: getDomain(link),
-          sourceName: `Crossref · ${venue}`,
-          sourceKind: 'crossref',
-          category: category === 'technology' ? 'technology' : 'science',
-          imageUrl: null,
-          publishedAt,
-          verificationStatus: 'verified',
-          authorOrChannel: authors || item.publisher,
-          relevanceScore: computeRelevance(query, query, title, desc, 34 - idx),
+    if (!res.ok || !res.response) {
+      if (res.rateLimited) return { status: 'rate_limited', results: [] };
+      continue;
+    }
+
+    try {
+      const data = (await res.response.json()) as {
+        message?: {
+          items?: Array<{
+            DOI?: string;
+            title?: string[];
+            URL?: string;
+            publisher?: string;
+            type?: string;
+            'container-title'?: string[];
+            author?: Array<{ given?: string; family?: string }>;
+            'published-online'?: { 'date-parts'?: number[][] };
+            'published-print'?: { 'date-parts'?: number[][] };
+            created?: { 'date-time'?: string };
+          }>;
         };
-      })
-      .filter((x): x is SearchResultItem => x !== null);
+      };
 
-    return { ok: true, results: mapped };
-  } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+      const mapped: SearchResultItem[] = (data.message?.items ?? [])
+        .map((item, idx): SearchResultItem | null => {
+          const title = item.title?.[0];
+          const link = sanitizeHttpUrl(
+            item.URL || (item.DOI ? `https://doi.org/${item.DOI}` : undefined)
+          );
+          if (!title || !link) return null;
+          const authors = (item.author ?? [])
+            .slice(0, 3)
+            .map((a) => [a.given, a.family].filter(Boolean).join(' '))
+            .filter(Boolean)
+            .join(', ');
+          const venue = item['container-title']?.[0] || item.publisher || 'Crossref';
+          const parts =
+            item['published-online']?.['date-parts']?.[0] ??
+            item['published-print']?.['date-parts']?.[0];
+          let publishedAt: string | undefined;
+          let yearStr = '';
+          if (parts && parts[0]) {
+            yearStr = String(parts[0]);
+            const m = String(parts[1] || 1).padStart(2, '0');
+            const d = String(parts[2] || 1).padStart(2, '0');
+            publishedAt = `${yearStr}-${m}-${d}T00:00:00.000Z`;
+          } else if (item.created?.['date-time']) {
+            publishedAt = item.created['date-time'];
+            yearStr = publishedAt.slice(0, 4);
+          }
+          const desc = [authors, venue, yearStr, item.DOI ? `DOI: ${item.DOI}` : '']
+            .filter(Boolean)
+            .join(' · ');
+          return {
+            id: `crossref-${crypto.createHash('sha1').update(link).digest('hex').slice(0, 12)}`,
+            title: cleanSnippet(title, 180),
+            description:
+              desc ||
+              (lang === 'ar'
+                ? 'مرجع أكاديمي موثق عبر Crossref.'
+                : lang === 'fr'
+                  ? 'Référence académique Crossref.'
+                  : 'Academic publication indexed by Crossref.'),
+            url: link,
+            domain: getDomain(link),
+            sourceName: `Crossref · ${venue}`,
+            sourceKind: 'crossref',
+            category:
+              category === 'technology' || category === 'science' ? category : 'academic',
+            imageUrl: null,
+            publishedAt,
+            verificationStatus: 'verified',
+            authorOrChannel: authors || item.publisher,
+            relevanceScore: computeRelevance(query, candidateQ, title, desc, 35 - idx),
+          };
+        })
+        .filter((x): x is SearchResultItem => x !== null);
+
+      if (mapped.length > 0 || candidateQ === candidates[candidates.length - 1]) {
+        return { status: 'ok', results: mapped };
+      }
+    } catch {
+      continue;
+    }
   }
+
+  return { status: 'unavailable', results: [] };
 }
 
 async function fetchOpenLibraryBooks(
   query: string,
   lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
-  try {
+): Promise<{ status: 'ok' | 'rate_limited' | 'unavailable'; results: SearchResultItem[] }> {
+  const candidates = await translateQueryKeywordsForOxford(query, lang);
+
+  for (const candidateQ of candidates) {
     const url = new URL('https://openlibrary.org/search.json');
-    url.searchParams.set('q', query);
+    url.searchParams.set('q', candidateQ);
     url.searchParams.set('limit', '10');
     url.searchParams.set('fields', 'key,title,author_name,first_publish_year,cover_i,subject,edition_count');
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
+    const res = await fetchWithRetry(url.toString(), {
       headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+      timeoutMs: 4500,
+      maxRetries: 2,
     });
-    if (!res.ok) throw new Error(`OpenLibrary HTTP ${res.status}`);
-    const json = (await res.json()) as {
-      docs?: Array<{
-        key?: string;
-        title?: string;
-        author_name?: string[];
-        first_publish_year?: number;
-        cover_i?: number;
-        subject?: string[];
-        edition_count?: number;
-      }>;
-    };
 
-    const mapped: SearchResultItem[] = (json.docs ?? [])
-      .map((book): SearchResultItem | null => {
-        if (!book.title || !book.key) return null;
-        const bookUrl = `https://openlibrary.org${book.key}`;
-        const unknownAuthor =
-          lang === 'fr' ? 'Auteur inconnu' : lang === 'ar' ? 'مؤلف غير معروف' : 'Unknown Author';
-        const authors = book.author_name?.slice(0, 3).join(', ') || unknownAuthor;
-        const subjects = book.subject?.slice(0, 3).join(', ');
-        const year = book.first_publish_year
-          ? lang === 'fr'
-            ? `Première publication en ${book.first_publish_year}`
-            : lang === 'ar'
-              ? `نُشر أول مرة عام ${book.first_publish_year}`
-              : `First published ${book.first_publish_year}`
-          : '';
-        const editions = book.edition_count
-          ? lang === 'fr'
-            ? `${book.edition_count} éditions`
-            : lang === 'ar'
-              ? `${book.edition_count} طبعات`
-              : `${book.edition_count} editions`
-          : '';
-        const desc = [authors, year, editions, subjects].filter(Boolean).join(' · ');
-        const coverUrl = book.cover_i
-          ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
-          : null;
+    if (!res.ok || !res.response) {
+      if (res.rateLimited) return { status: 'rate_limited', results: [] };
+      continue;
+    }
 
-        return {
-          id: `book-${crypto.createHash('sha1').update(bookUrl).digest('hex').slice(0, 12)}`,
-          title: book.title,
-          description: cleanSnippet(desc, 220),
-          url: bookUrl,
-          domain: 'openlibrary.org',
-          sourceName: lang === 'ar' ? 'المكتبة المفتوحة' : 'Open Library',
-          sourceKind: 'openlibrary',
-          category: 'books',
-          imageUrl: coverUrl,
-          publishedAt: book.first_publish_year
-            ? `${book.first_publish_year}-01-01T00:00:00.000Z`
-            : undefined,
-          verificationStatus: 'verified',
-          authorOrChannel: authors,
-          relevanceScore: computeRelevance(query, query, book.title, desc, 34),
-        };
-      })
-      .filter((x): x is SearchResultItem => x !== null);
+    try {
+      const json = (await res.response.json()) as {
+        docs?: Array<{
+          key?: string;
+          title?: string;
+          author_name?: string[];
+          first_publish_year?: number;
+          cover_i?: number;
+          subject?: string[];
+          edition_count?: number;
+        }>;
+      };
 
-    return { ok: true, results: mapped };
-  } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+      const mapped: SearchResultItem[] = (json.docs ?? [])
+        .map((book): SearchResultItem | null => {
+          if (!book.title || !book.key) return null;
+          const bookUrl = `https://openlibrary.org${book.key}`;
+          const unknownAuthor =
+            lang === 'fr' ? 'Auteur inconnu' : lang === 'ar' ? 'مؤلف غير معروف' : 'Unknown Author';
+          const authors = book.author_name?.slice(0, 3).join(', ') || unknownAuthor;
+          const subjects = book.subject?.slice(0, 3).join(', ');
+          const year = book.first_publish_year
+            ? lang === 'fr'
+              ? `Première publication en ${book.first_publish_year}`
+              : lang === 'ar'
+                ? `نُشر أول مرة عام ${book.first_publish_year}`
+                : `First published ${book.first_publish_year}`
+            : '';
+          const editions = book.edition_count
+            ? lang === 'fr'
+              ? `${book.edition_count} éditions`
+              : lang === 'ar'
+                ? `${book.edition_count} طبعات`
+                : `${book.edition_count} editions`
+            : '';
+          const desc = [authors, year, editions, subjects].filter(Boolean).join(' · ');
+          const coverUrl = book.cover_i
+            ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
+            : null;
+
+          return {
+            id: `book-${crypto.createHash('sha1').update(bookUrl).digest('hex').slice(0, 12)}`,
+            title: book.title,
+            description: cleanSnippet(desc, 220),
+            url: bookUrl,
+            domain: 'openlibrary.org',
+            sourceName: lang === 'ar' ? 'المكتبة المفتوحة' : 'Open Library',
+            sourceKind: 'openlibrary',
+            category: 'books',
+            imageUrl: coverUrl,
+            publishedAt: book.first_publish_year
+              ? `${book.first_publish_year}-01-01T00:00:00.000Z`
+              : undefined,
+            verificationStatus: 'verified',
+            authorOrChannel: authors,
+            relevanceScore: computeRelevance(query, candidateQ, book.title, desc, 34),
+          };
+        })
+        .filter((x): x is SearchResultItem => x !== null);
+
+      if (mapped.length > 0 || candidateQ === candidates[candidates.length - 1]) {
+        return { status: 'ok', results: mapped };
+      }
+    } catch {
+      continue;
+    }
   }
+
+  return { status: 'unavailable', results: [] };
 }
 
 async function fetchStackExchangeResults(
   query: string,
   lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3800);
-  try {
+): Promise<{ status: 'ok' | 'rate_limited' | 'unavailable'; results: SearchResultItem[] }> {
+  const candidates = await translateQueryKeywordsForOxford(query, lang);
+
+  for (const candidateQ of candidates) {
     const url = new URL('https://api.stackexchange.com/2.3/search/advanced');
     url.searchParams.set('order', 'desc');
     url.searchParams.set('sort', 'relevance');
     url.searchParams.set('site', 'stackoverflow');
-    url.searchParams.set('pagesize', '6');
-    url.searchParams.set('q', query);
+    url.searchParams.set('pagesize', '8');
+    url.searchParams.set('q', candidateQ);
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
+    const res = await fetchWithRetry(url.toString(), {
       headers: { 'User-Agent': SEARCH_USER_AGENT, Accept: 'application/json' },
+      timeoutMs: 4000,
+      maxRetries: 1,
     });
-    if (!res.ok) throw new Error(`StackExchange HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      items?: Array<{
-        question_id: number;
-        title?: string;
-        link?: string;
-        score?: number;
-        answer_count?: number;
-        is_answered?: boolean;
-        tags?: string[];
-        creation_date?: number;
-        owner?: { display_name?: string };
-      }>;
-    };
 
-    const mapped: SearchResultItem[] = (data.items ?? [])
-      .map((item, idx): SearchResultItem | null => {
-        const link = sanitizeHttpUrl(item.link);
-        if (!item.title || !link) return null;
-        const cleanTitle = cleanSnippet(item.title, 180);
-        const tags = (item.tags ?? []).slice(0, 4).join(', ');
-        const answersLabel =
-          lang === 'ar' ? 'إجابة' : lang === 'fr' ? 'réponses' : 'answers';
-        const votesLabel =
-          lang === 'ar' ? 'تصويت' : lang === 'fr' ? 'votes' : 'score';
-        const desc = [
-          typeof item.answer_count === 'number' ? `${item.answer_count} ${answersLabel}` : '',
-          typeof item.score === 'number' ? `${item.score} ${votesLabel}` : '',
-          tags ? `Tags: ${tags}` : '',
-        ]
-          .filter(Boolean)
-          .join(' · ');
-        return {
-          id: `so-${item.question_id}`,
-          title: cleanTitle,
-          description: desc || cleanTitle,
-          url: link,
-          domain: 'stackoverflow.com',
-          sourceName: 'Stack Overflow',
-          sourceKind: 'stackexchange',
-          category: 'technology',
-          imageUrl: null,
-          publishedAt: item.creation_date
-            ? new Date(item.creation_date * 1000).toISOString()
-            : undefined,
-          verificationStatus: item.is_answered ? 'verified' : 'unverified',
-          authorOrChannel: item.owner?.display_name,
-          relevanceScore: computeRelevance(query, query, cleanTitle, desc, 38 - idx),
-        };
-      })
-      .filter((x): x is SearchResultItem => x !== null);
+    if (!res.ok || !res.response) {
+      if (res.rateLimited) return { status: 'rate_limited', results: [] };
+      continue;
+    }
 
-    return { ok: true, results: mapped };
-  } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+    try {
+      const data = (await res.response.json()) as {
+        items?: Array<{
+          question_id: number;
+          title?: string;
+          link?: string;
+          score?: number;
+          answer_count?: number;
+          is_answered?: boolean;
+          tags?: string[];
+          creation_date?: number;
+          owner?: { display_name?: string };
+        }>;
+      };
+
+      const mapped: SearchResultItem[] = (data.items ?? [])
+        .map((item, idx): SearchResultItem | null => {
+          const link = sanitizeHttpUrl(item.link);
+          if (!item.title || !link) return null;
+          const cleanTitle = cleanSnippet(item.title, 180);
+          const tags = (item.tags ?? []).slice(0, 4).join(', ');
+          const answersLabel =
+            lang === 'ar' ? 'إجابة' : lang === 'fr' ? 'réponses' : 'answers';
+          const votesLabel =
+            lang === 'ar' ? 'تصويت' : lang === 'fr' ? 'votes' : 'score';
+          const desc = [
+            typeof item.answer_count === 'number' ? `${item.answer_count} ${answersLabel}` : '',
+            typeof item.score === 'number' ? `${item.score} ${votesLabel}` : '',
+            tags ? `Tags: ${tags}` : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return {
+            id: `so-${item.question_id}`,
+            title: cleanTitle,
+            description: desc || cleanTitle,
+            url: link,
+            domain: 'stackoverflow.com',
+            sourceName: 'Stack Overflow',
+            sourceKind: 'stackexchange',
+            category: 'programming',
+            imageUrl: null,
+            publishedAt: item.creation_date
+              ? new Date(item.creation_date * 1000).toISOString()
+              : undefined,
+            verificationStatus: item.is_answered ? 'verified' : 'unverified',
+            authorOrChannel: item.owner?.display_name,
+            relevanceScore: computeRelevance(query, candidateQ, cleanTitle, desc, 39 - idx),
+          };
+        })
+        .filter((x): x is SearchResultItem => x !== null);
+
+      if (mapped.length > 0 || candidateQ === candidates[candidates.length - 1]) {
+        return { status: 'ok', results: mapped };
+      }
+    } catch {
+      continue;
+    }
   }
+
+  return { status: 'unavailable', results: [] };
 }
 
 async function fetchGithubRepositories(
   query: string,
   lang: Language
-): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3800);
-  try {
+): Promise<{ status: 'ok' | 'rate_limited' | 'unavailable'; results: SearchResultItem[] }> {
+  const ghToken = isRealEnvSecret(process.env.GITHUB_TOKEN);
+  const candidates = await translateQueryKeywordsForOxford(query, lang);
+
+  for (const candidateQ of candidates) {
     const url = new URL('https://api.github.com/search/repositories');
-    url.searchParams.set('q', query);
-    url.searchParams.set('per_page', '5');
+    url.searchParams.set('q', candidateQ);
+    url.searchParams.set('per_page', '8');
     url.searchParams.set('sort', 'stars');
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
+    const res = await fetchWithRetry(url.toString(), {
       headers: {
         'User-Agent': SEARCH_USER_AGENT,
         Accept: 'application/vnd.github+json',
+        ...(ghToken ? { Authorization: `Bearer ${ghToken}` } : {}),
       },
+      timeoutMs: 4200,
+      maxRetries: 1,
     });
-    if (!res.ok) throw new Error(`GitHub HTTP ${res.status}`);
-    const data = (await res.json()) as {
-      items?: Array<{
-        id: number;
-        full_name?: string;
-        html_url?: string;
-        description?: string;
-        stargazers_count?: number;
-        language?: string;
-        updated_at?: string;
-        owner?: { login?: string; avatar_url?: string };
-      }>;
-    };
 
-    const mapped: SearchResultItem[] = (data.items ?? [])
-      .map((repo, idx): SearchResultItem | null => {
-        const link = sanitizeHttpUrl(repo.html_url);
-        if (!repo.full_name || !link) return null;
-        const stars =
-          typeof repo.stargazers_count === 'number'
-            ? `★ ${repo.stargazers_count.toLocaleString('en-US')}`
-            : '';
-        const meta = [repo.language, stars].filter(Boolean).join(' · ');
-        const desc = cleanSnippet(
-          [repo.description, meta].filter(Boolean).join(' — ') ||
-            (lang === 'ar' ? 'مستودع برمجي مفتوح المصدر على GitHub.' : 'Open-source repository on GitHub.'),
-          240
-        );
-        return {
-          id: `gh-${repo.id}`,
-          title: repo.full_name,
-          description: desc,
-          url: link,
-          domain: 'github.com',
-          sourceName: 'GitHub',
-          sourceKind: 'github',
-          category: 'technology',
-          imageUrl: null,
-          publishedAt: repo.updated_at || undefined,
-          verificationStatus: 'verified',
-          authorOrChannel: repo.owner?.login,
-          relevanceScore: computeRelevance(query, query, repo.full_name, desc, 36 - idx),
-        };
-      })
-      .filter((x): x is SearchResultItem => x !== null);
+    if (!res.ok || !res.response) {
+      if (res.rateLimited || res.status === 403) return { status: 'rate_limited', results: [] };
+      continue;
+    }
 
-    return { ok: true, results: mapped };
-  } catch {
-    return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+    try {
+      const data = (await res.response.json()) as {
+        items?: Array<{
+          id: number;
+          full_name?: string;
+          html_url?: string;
+          description?: string;
+          stargazers_count?: number;
+          language?: string;
+          updated_at?: string;
+          owner?: { login?: string; avatar_url?: string };
+        }>;
+      };
+
+      const mapped: SearchResultItem[] = (data.items ?? [])
+        .map((repo, idx): SearchResultItem | null => {
+          const link = sanitizeHttpUrl(repo.html_url);
+          if (!repo.full_name || !link) return null;
+          const stars =
+            typeof repo.stargazers_count === 'number'
+              ? `★ ${repo.stargazers_count.toLocaleString('en-US')}`
+              : '';
+          const meta = [repo.language, stars].filter(Boolean).join(' · ');
+          const desc = cleanSnippet(
+            [repo.description, meta].filter(Boolean).join(' — ') ||
+              (lang === 'ar'
+                ? 'مستودع برمجي مفتوح المصدر على GitHub.'
+                : 'Open-source repository on GitHub.'),
+            240
+          );
+          return {
+            id: `gh-${repo.id}`,
+            title: repo.full_name,
+            description: desc,
+            url: link,
+            domain: 'github.com',
+            sourceName: 'GitHub',
+            sourceKind: 'github',
+            category: 'programming',
+            imageUrl: null,
+            publishedAt: repo.updated_at || undefined,
+            verificationStatus: 'verified',
+            authorOrChannel: repo.owner?.login,
+            relevanceScore: computeRelevance(query, candidateQ, repo.full_name, desc, 38 - idx),
+          };
+        })
+        .filter((x): x is SearchResultItem => x !== null);
+
+      if (mapped.length > 0 || candidateQ === candidates[candidates.length - 1]) {
+        return { status: 'ok', results: mapped };
+      }
+    } catch {
+      continue;
+    }
   }
+
+  return { status: 'unavailable', results: [] };
 }
 
 async function fetchNominatimPlaces(
   query: string,
   lang: Language
 ): Promise<{ ok: boolean; results: SearchResultItem[] }> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3800);
-  try {
-    const url = new URL('https://nominatim.openstreetmap.org/search');
-    url.searchParams.set('q', query);
-    url.searchParams.set('format', 'jsonv2');
-    url.searchParams.set('addressdetails', '1');
-    url.searchParams.set('limit', '4');
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', query);
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('limit', '4');
 
-    const res = await fetch(url.toString(), {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': SEARCH_USER_AGENT,
-        'Accept-Language': lang,
-        Accept: 'application/json',
-      },
-    });
-    if (!res.ok) throw new Error(`Nominatim HTTP ${res.status}`);
-    const data = (await res.json()) as Array<{
+  const res = await fetchWithRetry(url.toString(), {
+    headers: {
+      'User-Agent': SEARCH_USER_AGENT,
+      'Accept-Language': lang,
+      Accept: 'application/json',
+    },
+    timeoutMs: 3800,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) return { ok: false, results: [] };
+
+  try {
+    const data = (await res.response.json()) as Array<{
       place_id: number;
       osm_type?: string;
       osm_id?: number;
@@ -1173,7 +1525,7 @@ async function fetchNominatimPlaces(
                 ? 'OpenStreetMap · Lieux'
                 : 'OpenStreetMap · Places',
           sourceKind: 'nominatim',
-          category: 'all',
+          category: 'web',
           imageUrl: null,
           verificationStatus: 'verified',
           relevanceScore: computeRelevance(query, query, title, desc, 34 - idx * 2),
@@ -1184,8 +1536,190 @@ async function fetchNominatimPlaces(
     return { ok: true, results: mapped };
   } catch {
     return { ok: false, results: [] };
-  } finally {
-    clearTimeout(timeout);
+  }
+}
+
+async function fetchYouTubePublicSearch(
+  query: string,
+  lang: Language
+): Promise<SearchResultItem[]> {
+  const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}&hl=${lang}`;
+  const res = await fetchWithRetry(url, {
+    headers: {
+      'User-Agent':
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+      'Accept-Language': lang === 'ar' ? 'ar,en;q=0.8' : lang === 'fr' ? 'fr,en;q=0.8' : 'en-US,en;q=0.9',
+      Accept: 'text/html,application/xhtml+xml',
+    },
+    timeoutMs: 4200,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) return [];
+
+  try {
+    const html = await res.response.text();
+    const marker = 'var ytInitialData = ';
+    const startIdx = html.indexOf(marker);
+    if (startIdx === -1) return [];
+    const jsonStart = startIdx + marker.length;
+    const endIdx = html.indexOf(';</script>', jsonStart);
+    if (endIdx === -1) return [];
+
+    const data = JSON.parse(html.slice(jsonStart, endIdx)) as {
+      contents?: {
+        twoColumnSearchResultsRenderer?: {
+          primaryContents?: {
+            sectionListRenderer?: {
+              contents?: Array<{
+                itemSectionRenderer?: {
+                  contents?: Array<{
+                    videoRenderer?: {
+                      videoId?: string;
+                      title?: { runs?: Array<{ text?: string }> };
+                      ownerText?: { runs?: Array<{ text?: string }> };
+                      publishedTimeText?: { simpleText?: string };
+                      detailedMetadataSnippets?: Array<{
+                        snippetText?: { runs?: Array<{ text?: string }> };
+                      }>;
+                      lengthText?: { simpleText?: string };
+                      thumbnail?: { thumbnails?: Array<{ url?: string }> };
+                    };
+                  }>;
+                };
+              }>;
+            };
+          };
+        };
+      };
+    };
+
+    const sections =
+      data.contents?.twoColumnSearchResultsRenderer?.primaryContents?.sectionListRenderer?.contents ??
+      [];
+    const items: SearchResultItem[] = [];
+    const seenIds = new Set<string>();
+
+    for (const sec of sections) {
+      for (const entry of sec.itemSectionRenderer?.contents ?? []) {
+        const vr = entry.videoRenderer;
+        const videoId = vr?.videoId;
+        const title = vr?.title?.runs?.map((r) => r.text || '').join('').trim();
+        if (!videoId || !title || seenIds.has(videoId) || !/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) {
+          continue;
+        }
+        seenIds.add(videoId);
+        const channel = vr?.ownerText?.runs?.[0]?.text?.trim() || 'YouTube';
+        const snippetRuns = vr?.detailedMetadataSnippets?.[0]?.snippetText?.runs ?? [];
+        const snippetText = snippetRuns.map((r) => r.text || '').join('').trim();
+        const duration = vr?.lengthText?.simpleText?.trim() || '';
+        const pubRel = vr?.publishedTimeText?.simpleText?.trim() || '';
+        const desc = cleanSnippet(
+          [channel, duration, pubRel, snippetText].filter(Boolean).join(' · ') || title,
+          230
+        );
+        const thumb = sanitizeHttpUrl(
+          vr?.thumbnail?.thumbnails?.[vr.thumbnail.thumbnails.length - 1]?.url ||
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+        );
+
+        items.push({
+          id: `ytsearch-${videoId}`,
+          title: cleanSnippet(title, 180),
+          description: desc,
+          url: `https://www.youtube.com/watch?v=${videoId}`,
+          domain: 'youtube.com',
+          sourceName: lang === 'ar' ? `يوتيوب · ${channel}` : `YouTube · ${channel}`,
+          sourceKind: 'youtube',
+          category: 'videos',
+          imageUrl: thumb,
+          verificationStatus: 'verified',
+          authorOrChannel: channel,
+          youtubeId: videoId,
+          relevanceScore: computeRelevance(query, query, title, desc, 41 - items.length),
+        });
+        if (items.length >= 10) break;
+      }
+      if (items.length >= 10) break;
+    }
+
+    return items;
+  } catch {
+    return [];
+  }
+}
+
+async function fetchYouTubeApiVideos(query: string, lang: Language): Promise<SearchResultItem[]> {
+  const apiKey = isRealEnvSecret(process.env.YOUTUBE_API_KEY);
+  if (!apiKey) {
+    return fetchYouTubePublicSearch(query, lang);
+  }
+
+  const url = new URL('https://www.googleapis.com/youtube/v3/search');
+  url.searchParams.set('part', 'snippet');
+  url.searchParams.set('type', 'video');
+  url.searchParams.set('safeSearch', 'moderate');
+  url.searchParams.set('maxResults', '8');
+  url.searchParams.set('relevanceLanguage', lang);
+  url.searchParams.set('q', query);
+  url.searchParams.set('key', apiKey);
+
+  const res = await fetchWithRetry(url.toString(), {
+    headers: { Accept: 'application/json' },
+    timeoutMs: 4000,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) {
+    return fetchYouTubePublicSearch(query, lang);
+  }
+
+  try {
+    const json = (await res.response.json()) as {
+      items?: Array<{
+        id?: { videoId?: string };
+        snippet?: {
+          title?: string;
+          description?: string;
+          channelTitle?: string;
+          publishedAt?: string;
+          thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+        };
+      }>;
+    };
+
+    const mapped = (json.items ?? [])
+      .map((item, idx): SearchResultItem | null => {
+        const videoId = item.id?.videoId;
+        const snippet = item.snippet;
+        if (!videoId || !snippet?.title) return null;
+        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
+        const thumbUrl = sanitizeHttpUrl(
+          snippet.thumbnails?.high?.url ||
+            snippet.thumbnails?.medium?.url ||
+            `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+        );
+        const desc = cleanSnippet(snippet.description || snippet.title, 220);
+        const channel = snippet.channelTitle || 'YouTube';
+        return {
+          id: `ytapi-${videoId}`,
+          title: cleanSnippet(snippet.title, 180),
+          description: desc,
+          url: videoUrl,
+          domain: 'youtube.com',
+          sourceName: lang === 'ar' ? `يوتيوب · ${channel}` : `YouTube · ${channel}`,
+          sourceKind: 'youtube',
+          category: 'videos',
+          imageUrl: thumbUrl,
+          publishedAt: snippet.publishedAt || undefined,
+          verificationStatus: 'verified',
+          authorOrChannel: channel,
+          youtubeId: videoId,
+          relevanceScore: computeRelevance(query, query, snippet.title, desc, 40 - idx),
+        };
+      })
+      .filter((x): x is SearchResultItem => x !== null);
+    return mapped.length > 0 ? mapped : fetchYouTubePublicSearch(query, lang);
+  } catch {
+    return fetchYouTubePublicSearch(query, lang);
   }
 }
 
@@ -1193,25 +1727,25 @@ export async function fetchGoogleNewsRssSearch(
   query: string,
   lang: Language
 ): Promise<SearchResultItem[]> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 4500);
+  const localeCfg: Record<Language, { hl: string; gl: string; ceid: string }> = {
+    en: { hl: 'en-US', gl: 'US', ceid: 'US:en' },
+    fr: { hl: 'fr', gl: 'FR', ceid: 'FR:fr' },
+    ar: { hl: 'ar', gl: 'EG', ceid: 'EG:ar' },
+  };
+  const cfg = localeCfg[lang];
+  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${cfg.ceid}`;
+  const res = await fetchWithRetry(url, {
+    headers: {
+      'User-Agent': SEARCH_USER_AGENT,
+      Accept: 'application/rss+xml, application/xml, text/xml',
+    },
+    timeoutMs: 4500,
+    maxRetries: 1,
+  });
+  if (!res.ok || !res.response) return [];
+
   try {
-    const localeCfg: Record<Language, { hl: string; gl: string; ceid: string }> = {
-      en: { hl: 'en-US', gl: 'US', ceid: 'US:en' },
-      fr: { hl: 'fr', gl: 'FR', ceid: 'FR:fr' },
-      ar: { hl: 'ar', gl: 'EG', ceid: 'EG:ar' },
-    };
-    const cfg = localeCfg[lang];
-    const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=${cfg.hl}&gl=${cfg.gl}&ceid=${cfg.ceid}`;
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': SEARCH_USER_AGENT,
-        Accept: 'application/rss+xml, application/xml, text/xml',
-      },
-    });
-    if (!res.ok) return [];
-    const xml = await res.text();
+    const xml = await res.response.text();
     const doc = rssXmlParser.parse(xml) as {
       rss?: { channel?: { item?: unknown } };
     };
@@ -1280,19 +1814,14 @@ export async function fetchGoogleNewsRssSearch(
     return results;
   } catch {
     return [];
-  } finally {
-    clearTimeout(timeout);
   }
 }
-
-
 
 function selectDiverseAiSources(items: SearchResultItem[], limit = 10): SearchResponse['allResultsForAi'] {
   const picked: SearchResultItem[] = [];
   const seenIds = new Set<string>();
   const countByKind = new Map<SearchSourceKind, number>();
 
-  // Pass 1: up to 3 top results per distinct source kind for broad multi-source synthesis
   for (const item of items) {
     if (picked.length >= limit) break;
     const count = countByKind.get(item.sourceKind) ?? 0;
@@ -1303,7 +1832,6 @@ function selectDiverseAiSources(items: SearchResultItem[], limit = 10): SearchRe
     }
   }
 
-  // Pass 2: fill remaining slots by highest relevance
   for (const item of items) {
     if (picked.length >= limit) break;
     if (!seenIds.has(item.id)) {
@@ -1337,23 +1865,35 @@ export async function runGlobalSearch(params: {
   const rawQ = analysis.rawQuery;
   const coreQ = analysis.coreQuery;
 
-  const hasGoogleCse = Boolean(process.env.GOOGLE_CSE_API_KEY?.trim() && process.env.GOOGLE_CSE_CX?.trim());
-  const csePageKey = hasGoogleCse && (sourceFilter === 'all' || sourceFilter === 'google') ? page : 1;
-  const cacheKey = `${lang}|${category}|${sort}|${sourceFilter}|${verifiedOnly}|p${csePageKey}|${rawQ.toLowerCase()}`;
+  const hasGoogleCse = Boolean(
+    (isRealEnvSecret(process.env.GOOGLE_API_KEY) || isRealEnvSecret(process.env.GOOGLE_CSE_API_KEY)) &&
+      (isRealEnvSecret(process.env.GOOGLE_CSE_ID) || isRealEnvSecret(process.env.GOOGLE_CSE_CX))
+  );
+  const hasBrave = Boolean(isRealEnvSecret(process.env.BRAVE_SEARCH_API_KEY));
+  const hasSearxng = Boolean(
+    isRealEnvSecret(process.env.SEARXNG_URL) || isRealEnvSecret(process.env.SEARXNG_URLS)
+  );
+  const isRemoteSingleSource =
+    (sourceFilter === 'google' && hasGoogleCse) ||
+    (sourceFilter === 'brave' && hasBrave) ||
+    (sourceFilter === 'searxng' && hasSearxng);
+  const remotePageKey = isRemoteSingleSource ? page : 1;
+
+  const cacheKey = `${lang}|${category}|${sort}|${sourceFilter}|${verifiedOnly}|p${remotePageKey}|${rawQ.toLowerCase()}`;
 
   const cachedPool = searchPoolCache.get(cacheKey);
   if (cachedPool && Date.now() - cachedPool.timestamp < SEARCH_TTL_MS) {
     const totalResults = cachedPool.allResults.length;
     const totalPages = Math.max(1, Math.ceil(totalResults / pageSize));
     const safePage = Math.min(Math.max(1, page), totalPages);
-    const startIdx = (safePage - 1) * pageSize;
+    const startIdx = isRemoteSingleSource ? 0 : (safePage - 1) * pageSize;
     return {
       query: rawQ,
       understoodQuery: cachedPool.understoodQuery,
       isLongQuestion: cachedPool.isLongQuestion,
       category,
       lang,
-      page: safePage,
+      page: isRemoteSingleSource ? page : safePage,
       pageSize,
       totalResults,
       totalPages,
@@ -1365,75 +1905,153 @@ export async function runGlobalSearch(params: {
     };
   }
 
+  const shouldBrave = sourceFilter === 'all' || sourceFilter === 'brave';
+  const shouldSearxng = sourceFilter === 'all' || sourceFilter === 'searxng';
   const shouldGoogle = sourceFilter === 'all' || sourceFilter === 'google';
-  const shouldNews =
-    (sourceFilter === 'all' || sourceFilter === 'news') &&
-    (category === 'all' ||
-      category === 'news' ||
-      category === 'science' ||
-      category === 'technology' ||
-      category === 'education');
-  const shouldFacebook =
-    sourceFilter === 'facebook' ||
+
+  const shouldOxford =
+    sourceFilter === 'oxford' ||
     (sourceFilter === 'all' &&
       (category === 'all' ||
+        category === 'web' ||
+        category === 'academic' ||
+        category === 'science' ||
+        category === 'education' ||
+        category === 'books' ||
+        category === 'technology' ||
+        analysis.intents.science ||
+        analysis.intents.books ||
+        analysis.intents.historyOrPerson));
+
+  const shouldNews =
+    sourceFilter === 'news' ||
+    (sourceFilter === 'all' &&
+      (category === 'all' ||
+        category === 'web' ||
         category === 'news' ||
         category === 'science' ||
         category === 'technology' ||
         category === 'education'));
+
+  const shouldFacebook =
+    sourceFilter === 'facebook' ||
+    (sourceFilter === 'all' &&
+      (category === 'all' ||
+        category === 'web' ||
+        category === 'news' ||
+        category === 'science' ||
+        category === 'technology' ||
+        category === 'education'));
+
   const shouldOpenAlex =
     sourceFilter === 'openalex' ||
     (sourceFilter === 'all' &&
-      (category === 'all' || category === 'science' || category === 'technology' || category === 'education'));
+      (category === 'all' ||
+        category === 'web' ||
+        category === 'academic' ||
+        category === 'science' ||
+        category === 'technology' ||
+        category === 'education'));
+
   const shouldCrossref =
     sourceFilter === 'crossref' ||
     (sourceFilter === 'all' &&
-      (category === 'science' ||
+      (category === 'academic' ||
+        category === 'science' ||
         category === 'education' ||
         category === 'technology' ||
-        (category === 'all' && (analysis.intents.science || analysis.intents.historyOrPerson || analysis.isLongQuestion))));
+        ((category === 'all' || category === 'web') &&
+          (analysis.intents.science || analysis.intents.historyOrPerson || analysis.isLongQuestion))));
+
   const shouldBooks =
     sourceFilter === 'openlibrary' ||
-    (sourceFilter === 'all' && (category === 'all' || category === 'books' || category === 'education'));
+    (sourceFilter === 'all' &&
+      (category === 'all' ||
+        category === 'web' ||
+        category === 'books' ||
+        category === 'academic' ||
+        category === 'education'));
+
   const shouldGoogleBooks =
     sourceFilter === 'googlebooks' ||
-    (sourceFilter === 'all' && (category === 'books' || category === 'education' || analysis.intents.books));
+    (sourceFilter === 'all' &&
+      (category === 'books' || category === 'education' || analysis.intents.books));
+
   const shouldStackExchange =
     sourceFilter === 'stackexchange' ||
-    (sourceFilter === 'all' && (category === 'technology' || analysis.intents.programming));
+    (sourceFilter === 'all' &&
+      (category === 'programming' ||
+        category === 'technology' ||
+        ((category === 'all' || category === 'web') && analysis.intents.programming)));
+
   const shouldGithub =
     sourceFilter === 'github' ||
-    (sourceFilter === 'all' && (category === 'technology' || analysis.intents.programming));
+    (sourceFilter === 'all' &&
+      (category === 'programming' ||
+        category === 'technology' ||
+        ((category === 'all' || category === 'web') && analysis.intents.programming)));
+
   const shouldNominatim =
     sourceFilter === 'nominatim' ||
     (sourceFilter === 'all' &&
-      category === 'all' &&
+      (category === 'all' || category === 'web') &&
       (analysis.intents.place ||
         (coreQ.split(/\s+/).length <= 2 &&
           !analysis.intents.programming &&
           !analysis.intents.historyOrPerson &&
           !analysis.intents.science &&
           !analysis.intents.books)));
+
   const shouldImages =
     sourceFilter === 'wikimedia' ||
-    (sourceFilter === 'all' && (category === 'all' || category === 'images'));
+    (sourceFilter === 'all' && (category === 'all' || category === 'web' || category === 'images'));
+
   const shouldVideos =
     sourceFilter === 'youtube' ||
     (sourceFilter === 'all' &&
-      (category === 'all' || category === 'videos' || category === 'science' || category === 'education'));
+      (category === 'all' ||
+        category === 'web' ||
+        category === 'videos' ||
+        category === 'science' ||
+        category === 'education'));
 
   const newsCatMap: Record<SearchCategory, string> = {
     all: 'all',
-    news: 'all',
-    images: 'all',
+    web: 'all',
+    academic: 'science',
+    books: 'education',
     videos: 'all',
+    news: 'all',
+    programming: 'technology',
+    images: 'all',
     science: 'science',
     education: 'education',
     technology: 'technology',
-    books: 'education',
   };
 
-  async function runWithFullQueryFallback<T extends { ok: boolean; results: SearchResultItem[] }>(
+  async function runQueryVariants<T extends { status: string; results: SearchResultItem[] }>(
+    fetcher: (q: string) => Promise<T>,
+    allowOrExpansion = false
+  ): Promise<T> {
+    const primary = await fetcher(rawQ);
+    if (primary.results.length > 0 || primary.status === 'rate_limited' || primary.status === 'unconfigured') {
+      return primary;
+    }
+    if (coreQ && coreQ !== rawQ) {
+      const secondary = await fetcher(coreQ);
+      if (secondary.results.length > 0 || secondary.status === 'rate_limited') return secondary;
+    }
+    if (allowOrExpansion) {
+      const terms = coreQ.split(/\s+/).filter((t) => t.length >= 2);
+      if (terms.length >= 4) {
+        const tertiary = await fetcher(terms.join(' OR '));
+        if (tertiary.results.length > 0) return tertiary;
+      }
+    }
+    return primary;
+  }
+
+  async function runSimpleVariants<T extends { ok: boolean; results: SearchResultItem[] }>(
     fetcher: (q: string) => Promise<T>,
     allowOrExpansion = false
   ): Promise<T> {
@@ -1446,8 +2064,7 @@ export async function runGlobalSearch(params: {
     if (allowOrExpansion) {
       const terms = coreQ.split(/\s+/).filter((t) => t.length >= 2);
       if (terms.length >= 4) {
-        const orQuery = terms.join(' OR ');
-        const tertiary = await fetcher(orQuery);
+        const tertiary = await fetcher(terms.join(' OR '));
         if (tertiary.results.length > 0) return tertiary;
       }
     }
@@ -1469,31 +2086,40 @@ export async function runGlobalSearch(params: {
     return primary;
   }
 
-  const [
-    googleRes,
-    googleBooksRes,
-    newsRes,
-    fbRes,
-    googleNewsRss,
-    openAlexRes,
-    crossrefRes,
-    booksRes,
-    stackRes,
-    githubRes,
-    nominatimRes,
-    commonsRes,
-    videoRes,
-  ] = await Promise.all([
-    shouldGoogle
-      ? fetchGoogleCustomSearch(rawQ, lang, category, csePageKey)
+  const settled = await Promise.allSettled([
+    shouldBrave
+      ? fetchBraveSearch(rawQ, lang, category, remotePageKey)
       : Promise.resolve({
           status: 'unconfigured' as const,
           message: undefined as string | undefined,
-          results: [],
+          results: [] as SearchResultItem[],
+        }),
+    shouldSearxng
+      ? fetchSearXNG(rawQ, lang, category, remotePageKey)
+      : Promise.resolve({
+          status: 'unconfigured' as const,
+          message: undefined as string | undefined,
+          results: [] as SearchResultItem[],
+        }),
+    shouldOxford
+      ? fetchOxfordAcademicResults({
+          rawQuery: rawQ,
+          coreQuery: coreQ,
+          category,
+          lang,
+          computeScore: (title, desc, base) => computeRelevance(rawQ, coreQ, title, desc, base),
+        })
+      : Promise.resolve({ ok: true, results: [] as SearchResultItem[] }),
+    shouldGoogle
+      ? fetchGoogleCustomSearch(rawQ, lang, category, remotePageKey)
+      : Promise.resolve({
+          status: 'unconfigured' as const,
+          message: undefined as string | undefined,
+          results: [] as SearchResultItem[],
         }),
     shouldGoogleBooks
-      ? runWithFullQueryFallback((q) => fetchGoogleBooks(q, lang))
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runQueryVariants((q) => fetchGoogleBooks(q, lang))
+      : Promise.resolve({ status: 'ok' as const, results: [] as SearchResultItem[] }),
     shouldNews
       ? getNewsArticles({ lang, category: newsCatMap[category], query: rawQ })
       : Promise.resolve({
@@ -1510,28 +2136,38 @@ export async function runGlobalSearch(params: {
           message: undefined as string | undefined,
           articles: [],
         }),
-    shouldNews ? runGoogleNewsWithFallback() : Promise.resolve([]),
+    shouldNews ? runGoogleNewsWithFallback() : Promise.resolve([] as SearchResultItem[]),
     shouldOpenAlex
-      ? runWithFullQueryFallback((q) => fetchOpenAlexWorks(q, category, lang), true)
-      : Promise.resolve({ ok: true, results: [] }),
+      ? fetchOpenAlexWorks({
+          query: rawQ,
+          coreQuery: coreQ,
+          category,
+          lang,
+          computeScore: (title, desc, base) => computeRelevance(rawQ, coreQ, title, desc, base),
+        })
+      : Promise.resolve({
+          status: 'ok' as const,
+          message: undefined as string | undefined,
+          results: [] as SearchResultItem[],
+        }),
     shouldCrossref
-      ? runWithFullQueryFallback((q) => fetchCrossrefWorks(q, category, lang))
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runQueryVariants((q) => fetchCrossrefWorks(q, category, lang))
+      : Promise.resolve({ status: 'ok' as const, results: [] as SearchResultItem[] }),
     shouldBooks
-      ? runWithFullQueryFallback((q) => fetchOpenLibraryBooks(q, lang), true)
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runQueryVariants((q) => fetchOpenLibraryBooks(q, lang), true)
+      : Promise.resolve({ status: 'ok' as const, results: [] as SearchResultItem[] }),
     shouldStackExchange
-      ? runWithFullQueryFallback((q) => fetchStackExchangeResults(q, lang))
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runQueryVariants((q) => fetchStackExchangeResults(q, lang))
+      : Promise.resolve({ status: 'ok' as const, results: [] as SearchResultItem[] }),
     shouldGithub
-      ? runWithFullQueryFallback((q) => fetchGithubRepositories(q, lang), true)
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runQueryVariants((q) => fetchGithubRepositories(q, lang), true)
+      : Promise.resolve({ status: 'ok' as const, results: [] as SearchResultItem[] }),
     shouldNominatim
-      ? runWithFullQueryFallback((q) => fetchNominatimPlaces(q, lang))
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runSimpleVariants((q) => fetchNominatimPlaces(q, lang))
+      : Promise.resolve({ ok: true, results: [] as SearchResultItem[] }),
     shouldImages
-      ? runWithFullQueryFallback((q) => fetchWikimediaImages(q, lang), true)
-      : Promise.resolve({ ok: true, results: [] }),
+      ? runSimpleVariants((q) => fetchWikimediaImages(q, lang), true)
+      : Promise.resolve({ ok: true, results: [] as SearchResultItem[] }),
     shouldVideos
       ? getVideos({ lang, category: 'all', query: rawQ })
       : Promise.resolve({
@@ -1539,7 +2175,59 @@ export async function runGlobalSearch(params: {
           status: 'ok' as const,
           fetchedAt: new Date().toISOString(),
         }),
+    shouldVideos ? fetchYouTubeApiVideos(rawQ, lang) : Promise.resolve([] as SearchResultItem[]),
   ]);
+
+  const unwrap = <T>(res: PromiseSettledResult<T>, fallback: T): T =>
+    res.status === 'fulfilled' ? res.value : fallback;
+
+  const braveRes = unwrap(settled[0], {
+    status: 'unavailable' as const,
+    message: undefined,
+    results: [],
+  });
+  const searxngRes = unwrap(settled[1], {
+    status: 'unavailable' as const,
+    message: undefined,
+    results: [],
+  });
+  const oxfordRes = unwrap(settled[2], { ok: false, results: [] });
+  const googleRes = unwrap(settled[3], {
+    status: 'error' as const,
+    message: undefined,
+    results: [],
+  });
+  const googleBooksRes = unwrap(settled[4], { status: 'unavailable' as const, results: [] });
+  const newsRes = unwrap(settled[5], {
+    articles: [],
+    status: 'unavailable' as const,
+    fetchedAt: new Date().toISOString(),
+    sourcesQueried: 0,
+    sourcesSucceeded: 0,
+  });
+  const fbRes = unwrap(settled[6], {
+    status: 'error' as const,
+    message: undefined,
+    articles: [],
+  });
+  const googleNewsRss = unwrap(settled[7], []);
+  const openAlexRes = unwrap(settled[8], {
+    status: 'unavailable' as const,
+    message: undefined,
+    results: [],
+  });
+  const crossrefRes = unwrap(settled[9], { status: 'unavailable' as const, results: [] });
+  const booksRes = unwrap(settled[10], { status: 'unavailable' as const, results: [] });
+  const stackRes = unwrap(settled[11], { status: 'unavailable' as const, results: [] });
+  const githubRes = unwrap(settled[12], { status: 'unavailable' as const, results: [] });
+  const nominatimRes = unwrap(settled[13], { ok: false, results: [] });
+  const commonsRes = unwrap(settled[14], { ok: false, results: [] });
+  const videoRes = unwrap(settled[15], {
+    videos: [],
+    status: 'unavailable' as const,
+    fetchedAt: new Date().toISOString(),
+  });
+  const ytApiRes = unwrap(settled[16], []);
 
   const rssNewsMapped: SearchResultItem[] = newsRes.articles
     .filter((a) => a.sourceDomain !== 'facebook.com')
@@ -1582,7 +2270,7 @@ export async function runGlobalSearch(params: {
 
   const newsMapped: SearchResultItem[] = [...rssNewsMapped, ...googleNewsRss];
 
-  const videoMapped: SearchResultItem[] = videoRes.videos.map((v) => ({
+  const rssVideosMapped: SearchResultItem[] = videoRes.videos.map((v) => ({
     id: `vid-${v.id}`,
     title: v.title,
     description: v.description,
@@ -1598,19 +2286,28 @@ export async function runGlobalSearch(params: {
     youtubeId: v.youtubeId,
     relevanceScore: computeRelevance(rawQ, coreQ, v.title, v.description, 32),
   }));
+  const videoMapped: SearchResultItem[] = [...ytApiRes, ...rssVideosMapped];
 
-  // Intent-aware score adjustments for richer global ranking
   const boostItem = (item: SearchResultItem): SearchResultItem => {
     let bonus = 0;
-    if (analysis.intents.programming && (item.sourceKind === 'stackexchange' || item.sourceKind === 'github')) {
+    if (
+      analysis.intents.programming &&
+      (item.sourceKind === 'stackexchange' || item.sourceKind === 'github')
+    ) {
       bonus += 14;
     }
-    if (analysis.intents.science && (item.sourceKind === 'openalex' || item.sourceKind === 'crossref')) {
-      bonus += 10;
+    if (
+      (analysis.intents.science || category === 'academic') &&
+      (item.sourceKind === 'oxford' || item.sourceKind === 'openalex' || item.sourceKind === 'crossref')
+    ) {
+      bonus += 12;
     }
     if (
       analysis.intents.historyOrPerson &&
-      (item.sourceKind === 'google' ||
+      (item.sourceKind === 'brave' ||
+        item.sourceKind === 'searxng' ||
+        item.sourceKind === 'google' ||
+        item.sourceKind === 'oxford' ||
         item.sourceKind === 'openlibrary' ||
         item.sourceKind === 'googlebooks' ||
         item.sourceKind === 'openalex')
@@ -1622,7 +2319,10 @@ export async function runGlobalSearch(params: {
     } else if (!analysis.intents.place && item.sourceKind === 'nominatim') {
       bonus -= 12;
     }
-    if (analysis.intents.books && (item.sourceKind === 'openlibrary' || item.sourceKind === 'googlebooks')) {
+    if (
+      analysis.intents.books &&
+      (item.sourceKind === 'openlibrary' || item.sourceKind === 'googlebooks' || item.sourceKind === 'oxford')
+    ) {
       bonus += 12;
     }
     if (analysis.intents.news && item.sourceKind === 'news') {
@@ -1632,7 +2332,15 @@ export async function runGlobalSearch(params: {
   };
 
   let pool: SearchResultItem[] = [];
-  if (sourceFilter === 'facebook') {
+  if (sourceFilter === 'brave') {
+    pool = [...braveRes.results];
+  } else if (sourceFilter === 'searxng') {
+    pool = [...searxngRes.results];
+  } else if (sourceFilter === 'oxford') {
+    pool = [...oxfordRes.results];
+  } else if (sourceFilter === 'google') {
+    pool = [...googleRes.results];
+  } else if (sourceFilter === 'facebook') {
     pool = [...facebookMapped];
   } else if (sourceFilter === 'stackexchange') {
     pool = [...stackRes.results];
@@ -1640,33 +2348,76 @@ export async function runGlobalSearch(params: {
     pool = [...githubRes.results];
   } else if (sourceFilter === 'crossref') {
     pool = [...crossrefRes.results];
-  } else if (sourceFilter === 'nominatim') {
-    pool = [...nominatimRes.results];
+  } else if (sourceFilter === 'openalex') {
+    pool = [...openAlexRes.results];
+  } else if (sourceFilter === 'openlibrary') {
+    pool = [...booksRes.results];
   } else if (sourceFilter === 'googlebooks') {
     pool = [...googleBooksRes.results];
+  } else if (sourceFilter === 'nominatim') {
+    pool = [...nominatimRes.results];
+  } else if (sourceFilter === 'wikimedia') {
+    pool = [...commonsRes.results];
+  } else if (sourceFilter === 'youtube') {
+    pool = [...videoMapped];
+  } else if (sourceFilter === 'news') {
+    pool = [...newsMapped];
   } else if (category === 'images') {
-    pool = [...googleRes.results, ...commonsRes.results];
+    pool = [...braveRes.results, ...searxngRes.results, ...googleRes.results, ...commonsRes.results];
   } else if (category === 'videos') {
-    pool = [...videoMapped, ...googleRes.results];
+    pool = [...videoMapped, ...braveRes.results, ...searxngRes.results, ...googleRes.results];
   } else if (category === 'books') {
-    pool = [...googleBooksRes.results, ...booksRes.results, ...googleRes.results];
-  } else if (category === 'news') {
-    pool = [...newsMapped, ...facebookMapped, ...googleRes.results];
-  } else if (category === 'science' || category === 'technology' || category === 'education') {
     pool = [
-      ...openAlexRes.results,
-      ...crossrefRes.results,
+      ...booksRes.results,
+      ...googleBooksRes.results,
+      ...oxfordRes.results,
+      ...braveRes.results,
+      ...searxngRes.results,
+      ...googleRes.results,
+    ];
+  } else if (category === 'news') {
+    pool = [...newsMapped, ...facebookMapped, ...braveRes.results, ...searxngRes.results, ...googleRes.results];
+  } else if (category === 'programming') {
+    pool = [
       ...stackRes.results,
       ...githubRes.results,
+      ...braveRes.results,
+      ...searxngRes.results,
       ...googleRes.results,
+    ];
+  } else if (category === 'academic' || category === 'science' || category === 'education') {
+    pool = [
+      ...oxfordRes.results,
+      ...openAlexRes.results,
+      ...crossrefRes.results,
+      ...braveRes.results,
+      ...searxngRes.results,
+      ...googleRes.results,
+      ...(category === 'academic' ? [] : [...stackRes.results, ...githubRes.results, ...newsMapped, ...videoMapped]),
+      ...(category === 'education' || category === 'academic'
+        ? [...googleBooksRes.results, ...booksRes.results]
+        : []),
+    ];
+  } else if (category === 'technology') {
+    pool = [
+      ...stackRes.results,
+      ...githubRes.results,
+      ...braveRes.results,
+      ...searxngRes.results,
+      ...googleRes.results,
+      ...oxfordRes.results,
+      ...openAlexRes.results,
+      ...crossrefRes.results,
       ...newsMapped,
-      ...facebookMapped,
       ...videoMapped,
-      ...(category === 'education' ? [...googleBooksRes.results, ...booksRes.results] : []),
     ];
   } else {
+    // 'all' and 'web'
     pool = [
+      ...braveRes.results,
+      ...searxngRes.results,
       ...googleRes.results,
+      ...oxfordRes.results,
       ...stackRes.results,
       ...githubRes.results,
       ...nominatimRes.results,
@@ -1703,7 +2454,10 @@ export async function runGlobalSearch(params: {
     if (r.sourceKind === 'news' || r.sourceKind === 'facebook' || r.category === 'news') {
       return !isIsraeliNewsItem(r);
     }
-    if (r.sourceKind === 'google' && (dom.endsWith('.il') || isIsraeliNewsItem(r))) {
+    if (
+      (r.sourceKind === 'google' || r.sourceKind === 'brave' || r.sourceKind === 'searxng') &&
+      (dom.endsWith('.il') || isIsraeliNewsItem(r))
+    ) {
       return false;
     }
     return true;
@@ -1717,10 +2471,12 @@ export async function runGlobalSearch(params: {
   const deduped: SearchResultItem[] = [];
   for (const item of pool) {
     const normUrl = normalizeUrlForDedupe(item.url);
-    const titleKey = `${item.domain.toLowerCase()}::${normalizeTitleKey(item.title)}`;
-    if (seenUrls.has(normUrl) || seenTitleDomain.has(titleKey)) continue;
+    const domainLower = item.domain.toLowerCase();
+    const titleKey = `${domainLower}::${normalizeTitleKey(item.title)}`;
+    if (seenUrls.has(normUrl)) continue;
+    if (domainLower !== 'doi.org' && seenTitleDomain.has(titleKey)) continue;
     seenUrls.add(normUrl);
-    seenTitleDomain.add(titleKey);
+    if (domainLower !== 'doi.org') seenTitleDomain.add(titleKey);
     deduped.push(item);
   }
 
@@ -1735,23 +2491,27 @@ export async function runGlobalSearch(params: {
   });
 
   const sourcesStatus: SearchSourcesStatus = {
+    ...(shouldBrave ? { brave: braveRes.status, braveMessage: braveRes.message } : {}),
+    ...(shouldSearxng ? { searxng: searxngRes.status, searxngMessage: searxngRes.message } : {}),
+    ...(shouldOxford ? { oxford: oxfordRes.ok ? 'ok' : 'unavailable' } : {}),
     google: googleRes.status,
     googleMessage: googleRes.message,
-    ...(shouldGoogleBooks ? { googlebooks: googleBooksRes.ok ? 'ok' : 'unavailable' } : {}),
+    ...(shouldGoogleBooks ? { googlebooks: googleBooksRes.status } : {}),
     news: newsRes.status === 'unavailable' && newsMapped.length === 0 ? 'unavailable' : 'ok',
     facebook: fbRes.status,
     facebookMessage: fbRes.message,
-    openalex: openAlexRes.ok ? 'ok' : 'unavailable',
-    ...(shouldCrossref ? { crossref: crossrefRes.ok ? 'ok' : 'unavailable' } : {}),
-    openlibrary: booksRes.ok ? 'ok' : 'unavailable',
-    ...(shouldStackExchange ? { stackexchange: stackRes.ok ? 'ok' : 'unavailable' } : {}),
-    ...(shouldGithub ? { github: githubRes.ok ? 'ok' : 'unavailable' } : {}),
+    openalex: shouldOpenAlex ? openAlexRes.status : 'ok',
+    ...(openAlexRes.message ? { openalexMessage: openAlexRes.message } : {}),
+    ...(shouldCrossref ? { crossref: crossrefRes.status } : {}),
+    openlibrary: shouldBooks ? booksRes.status : 'ok',
+    ...(shouldStackExchange ? { stackexchange: stackRes.status } : {}),
+    ...(shouldGithub ? { github: githubRes.status } : {}),
     ...(shouldNominatim ? { nominatim: nominatimRes.ok ? 'ok' : 'unavailable' } : {}),
     ...(shouldImages ? { wikimedia: commonsRes.ok ? 'ok' : 'unavailable' } : {}),
-    videos: videoRes.status === 'unavailable' && videoRes.videos.length === 0 ? 'unavailable' : 'ok',
+    videos: videoRes.status === 'unavailable' && videoMapped.length === 0 ? 'unavailable' : 'ok',
   };
 
-  // Build Knowledge Panel from verified non-Wikipedia primary sources + media
+  // Build Knowledge Panel from verified primary sources + media
   let knowledgePanel: KnowledgePanelData | null = null;
   const topCandidate =
     deduped.find((r) => r.sourceKind !== 'wikimedia' && r.sourceKind !== 'youtube') ?? deduped[0];
@@ -1832,7 +2592,7 @@ export async function runGlobalSearch(params: {
   const totalResults = deduped.length;
   const totalPages = Math.max(1, Math.ceil(totalResults / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
-  const startIdx = (safePage - 1) * pageSize;
+  const startIdx = isRemoteSingleSource ? 0 : (safePage - 1) * pageSize;
   const pagedResults = deduped.slice(startIdx, startIdx + pageSize);
 
   return {
@@ -1841,7 +2601,7 @@ export async function runGlobalSearch(params: {
     isLongQuestion: analysis.isLongQuestion,
     category,
     lang,
-    page: safePage,
+    page: isRemoteSingleSource ? page : safePage,
     pageSize,
     totalResults,
     totalPages,

@@ -4,15 +4,21 @@ export type VerificationStatus = 'verified' | 'unverified';
 
 export type SearchCategory =
   | 'all'
-  | 'news'
-  | 'images'
+  | 'web'
+  | 'academic'
+  | 'books'
   | 'videos'
+  | 'news'
+  | 'programming'
+  | 'images'
   | 'science'
   | 'education'
-  | 'technology'
-  | 'books';
+  | 'technology';
 
 export type SearchSourceKind =
+  | 'brave'
+  | 'searxng'
+  | 'oxford'
   | 'google'
   | 'googlebooks'
   | 'news'
@@ -163,17 +169,24 @@ export interface KnowledgePanelData {
 }
 
 export interface SearchSourcesStatus {
-  google: 'ok' | 'unconfigured' | 'error';
+  brave?: 'ok' | 'unconfigured' | 'rate_limited' | 'unavailable' | 'error';
+  braveMessage?: string;
+  searxng?: 'ok' | 'unconfigured' | 'rate_limited' | 'unavailable' | 'error';
+  searxngMessage?: string;
+  oxford?: 'ok' | 'unavailable';
+  oxfordMessage?: string;
+  google: 'ok' | 'unconfigured' | 'rate_limited' | 'error';
   googleMessage?: string;
-  googlebooks?: 'ok' | 'unavailable';
+  googlebooks?: 'ok' | 'rate_limited' | 'unavailable';
   news: 'ok' | 'unavailable';
   facebook: 'ok' | 'unconfigured' | 'error';
   facebookMessage?: string;
-  openalex: 'ok' | 'unavailable';
-  crossref?: 'ok' | 'unavailable';
-  openlibrary: 'ok' | 'unavailable';
-  stackexchange?: 'ok' | 'unavailable';
-  github?: 'ok' | 'unavailable';
+  openalex: 'ok' | 'rate_limited' | 'unavailable';
+  openalexMessage?: string;
+  crossref?: 'ok' | 'rate_limited' | 'unavailable';
+  openlibrary: 'ok' | 'rate_limited' | 'unavailable';
+  stackexchange?: 'ok' | 'rate_limited' | 'unavailable';
+  github?: 'ok' | 'rate_limited' | 'unavailable';
   nominatim?: 'ok' | 'unavailable';
   wikimedia?: 'ok' | 'unavailable';
   videos: 'ok' | 'unavailable';

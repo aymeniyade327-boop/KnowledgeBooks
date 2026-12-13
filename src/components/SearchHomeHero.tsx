@@ -2,9 +2,12 @@ import React from 'react';
 import {
   BookOpen,
   Clock,
+  Code2,
   Cpu,
   Film,
+  Globe,
   Globe2,
+  GraduationCap,
   Image as ImageIcon,
   Microscope,
   Newspaper,
@@ -29,13 +32,16 @@ interface SearchHomeHeroProps {
 
 const SEARCH_CATS: Array<{ id: SearchCategory; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'all', icon: Globe2 },
-  { id: 'news', icon: Newspaper },
-  { id: 'images', icon: ImageIcon },
+  { id: 'web', icon: Globe },
+  { id: 'books', icon: BookOpen },
+  { id: 'academic', icon: GraduationCap },
   { id: 'videos', icon: Film },
+  { id: 'news', icon: Newspaper },
+  { id: 'programming', icon: Code2 },
+  { id: 'images', icon: ImageIcon },
   { id: 'science', icon: Microscope },
   { id: 'education', icon: BookOpen },
   { id: 'technology', icon: Cpu },
-  { id: 'books', icon: BookOpen },
 ];
 
 export const SearchHomeHero: React.FC<SearchHomeHeroProps> = ({
@@ -126,7 +132,7 @@ export const SearchHomeHero: React.FC<SearchHomeHeroProps> = ({
             {history.slice(0, 5).map((item) => (
               <span
                 key={item}
-                className="inline-flex items-center gap-1 bg-slate-100 rounded-md px-2.5 py-1 text-slate-700"
+                className="inline-flex items-center gap-1 bg-slate-100 rounded-md px-2.5 py-1 text-slate-700 max-w-full min-w-0"
               >
                 <button
                   type="button"
@@ -134,7 +140,7 @@ export const SearchHomeHero: React.FC<SearchHomeHeroProps> = ({
                     onSearchInputChange(item);
                     onRunSearch(item);
                   }}
-                  className="hover:text-[#1D4ED8] font-medium"
+                  className="hover:text-[#1D4ED8] font-medium truncate max-w-[200px] sm:max-w-[300px]"
                 >
                   {item}
                 </button>

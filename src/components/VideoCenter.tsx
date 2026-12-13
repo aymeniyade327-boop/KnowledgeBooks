@@ -90,8 +90,8 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
       {/* Inline Theater Player */}
       {activeVideo && (
         <section className="bg-[#0A1628] text-white rounded-2xl overflow-hidden border border-slate-800">
-          <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
-            <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4 border-b border-white/10">
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-blue-300 font-semibold">{t.videos.nowPlaying}</p>
               <h2 className="font-editorial text-lg md:text-xl font-semibold truncate">
                 {activeVideo.title}
@@ -229,8 +229,8 @@ export const VideoCenter: React.FC<VideoCenterProps> = ({
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <span className="text-xs text-slate-500 truncate">{video.channelName}</span>
+                <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-slate-500 truncate min-w-0">{video.channelName}</span>
                   <a
                     href={video.sourceUrl}
                     target="_blank"

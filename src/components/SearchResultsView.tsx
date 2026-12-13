@@ -5,14 +5,19 @@ import {
   ArrowRight,
   ArrowUpRight,
   BookOpen,
+  Code2,
   Cpu,
   ExternalLink,
   Film,
+  Globe,
   Globe2,
+  GraduationCap,
   Image as ImageIcon,
+  Loader2,
   Microscope,
   Newspaper,
   Play,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -36,6 +41,7 @@ interface SearchResultsViewProps {
   t: TranslationDictionary;
   searchResponse: SearchResponse | null;
   loading: boolean;
+  loadingMore?: boolean;
   error: string | null;
   aiAnswer: AiAnswerData | null;
   loadingAi: boolean;
@@ -48,23 +54,34 @@ interface SearchResultsViewProps {
   onSourceFilterChange: (src: 'all' | SearchSourceKind) => void;
   onVerifiedOnlyChange: (val: boolean) => void;
   onPageChange: (page: number) => void;
+  onLoadMore?: () => void;
+  onRetryAi?: () => void;
   onSelectVideo: (video: VideoItem) => void;
   onQuickSearch: (query: string) => void;
 }
 
 const CATEGORIES: SearchCategory[] = [
   'all',
-  'news',
-  'images',
+  'web',
+  'books',
+  'academic',
   'videos',
+  'news',
+  'programming',
+  'images',
   'science',
   'education',
   'technology',
-  'books',
 ];
 
 function getCategoryIcon(cat: SearchCategory) {
   switch (cat) {
+    case 'web':
+      return Globe;
+    case 'academic':
+      return GraduationCap;
+    case 'programming':
+      return Code2;
     case 'news':
       return Newspaper;
     case 'images':
@@ -114,6 +131,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   t,
   searchResponse,
   loading,
+  loadingMore = false,
   error,
   aiAnswer,
   loadingAi,
@@ -126,6 +144,8 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   onSourceFilterChange,
   onVerifiedOnlyChange,
   onPageChange,
+  onLoadMore,
+  onRetryAi,
   onSelectVideo,
   onQuickSearch,
 }) => {
@@ -192,33 +212,36 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
 
       {/* Advanced Search Filters Drawer */}
       {filtersOpen && (
-        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-select" className="text-xs font-semibold text-slate-700">
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 min-w-0">
+            <label htmlFor="sort-select" className="text-xs font-semibold text-slate-700 shrink-0">
               {t.searchEngine.filters.sortBy}
             </label>
             <select
               id="sort-select"
               value={sort}
               onChange={(e) => onSortChange(e.target.value as SortOrder)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0A1628]"
+              className="w-full sm:w-auto max-w-full min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0A1628]"
             >
               <option value="relevance">{t.searchEngine.filters.relevance}</option>
               <option value="newest">{t.searchEngine.filters.newest}</option>
             </select>
           </div>
 
-          <div className="flex items-center gap-2">
-            <label htmlFor="source-select" className="text-xs font-semibold text-slate-700">
+          <div className="flex items-center gap-2 min-w-0">
+            <label htmlFor="source-select" className="text-xs font-semibold text-slate-700 shrink-0">
               {t.searchEngine.filters.sourceLabel}
             </label>
             <select
               id="source-select"
               value={sourceFilter}
               onChange={(e) => onSourceFilterChange(e.target.value as 'all' | SearchSourceKind)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0A1628]"
+              className="w-full sm:w-auto max-w-full min-w-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0A1628]"
             >
               <option value="all">{t.searchEngine.filters.allSources}</option>
+              <option value="brave">{t.searchEngine.filters.braveSource}</option>
+              <option value="searxng">{t.searchEngine.filters.searxngSource}</option>
+              <option value="oxford">{t.searchEngine.filters.oxfordSource}</option>
               <option value="google">{t.searchEngine.filters.google}</option>
               <option value="news">{t.searchEngine.filters.newsSource}</option>
               <option value="openalex">{t.searchEngine.filters.sciencePapers}</option>
@@ -250,6 +273,9 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
       {searchResponse && !loading && (() => {
         const ss = searchResponse.sourcesStatus;
         const sourceEntries: Array<{ key: string; label: string; status: string }> = [
+          ...(ss.brave && ss.brave !== 'unconfigured' ? [{ key: 'brave', label: t.searchEngine.sourceShortNames.brave, status: ss.brave }] : []),
+          ...(ss.searxng && ss.searxng !== 'unconfigured' ? [{ key: 'searxng', label: t.searchEngine.sourceShortNames.searxng, status: ss.searxng }] : []),
+          ...(ss.oxford ? [{ key: 'oxford', label: t.searchEngine.sourceShortNames.oxford, status: ss.oxford }] : []),
           { key: 'openalex', label: t.searchEngine.sourceShortNames.openalex, status: ss.openalex },
           ...(ss.crossref ? [{ key: 'crossref', label: t.searchEngine.sourceShortNames.crossref, status: ss.crossref }] : []),
           { key: 'openlibrary', label: t.searchEngine.sourceShortNames.openlibrary, status: ss.openlibrary },
@@ -261,14 +287,17 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
         ];
 
         const unavailableList = [
+          ...(ss.brave && ss.brave !== 'ok' && ss.brave !== 'unconfigured' ? [t.searchEngine.sourceShortNames.brave] : []),
+          ...(ss.searxng && ss.searxng !== 'ok' && ss.searxng !== 'unconfigured' ? [t.searchEngine.sourceShortNames.searxng] : []),
+          ...(ss.oxford && ss.oxford !== 'ok' ? [t.searchEngine.sourceShortNames.oxford] : []),
           ...(ss.openalex !== 'ok' ? [t.searchEngine.sourceShortNames.openalex] : []),
-          ...(ss.crossref === 'unavailable' ? [t.searchEngine.sourceShortNames.crossref] : []),
+          ...(ss.crossref && ss.crossref !== 'ok' ? [t.searchEngine.sourceShortNames.crossref] : []),
           ...(ss.openlibrary !== 'ok' ? [t.searchEngine.sourceShortNames.openlibrary] : []),
-          ...(ss.googlebooks === 'unavailable' ? [t.searchEngine.sourceShortNames.googlebooks] : []),
-          ...(ss.stackexchange === 'unavailable' ? [t.searchEngine.sourceShortNames.stackexchange] : []),
-          ...(ss.github === 'unavailable' ? [t.searchEngine.sourceShortNames.github] : []),
-          ...(ss.nominatim === 'unavailable' ? [t.searchEngine.sourceShortNames.nominatim] : []),
-          ...(ss.google === 'error' ? [t.searchEngine.sourceShortNames.google] : []),
+          ...(ss.googlebooks && ss.googlebooks !== 'ok' ? [t.searchEngine.sourceShortNames.googlebooks] : []),
+          ...(ss.stackexchange && ss.stackexchange !== 'ok' ? [t.searchEngine.sourceShortNames.stackexchange] : []),
+          ...(ss.github && ss.github !== 'ok' ? [t.searchEngine.sourceShortNames.github] : []),
+          ...(ss.nominatim && ss.nominatim !== 'ok' ? [t.searchEngine.sourceShortNames.nominatim] : []),
+          ...(ss.google === 'error' || ss.google === 'rate_limited' ? [t.searchEngine.sourceShortNames.google] : []),
         ];
 
         const showUnderstoodChip =
@@ -312,8 +341,26 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               </p>
             )}
 
-            {ss.google !== 'ok' && (sourceFilter === 'all' || sourceFilter === 'google') && (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+            {sourceFilter === 'brave' && ss.brave && ss.brave !== 'ok' && (
+              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+                {ss.brave === 'unconfigured' ? t.searchEngine.braveUnconfiguredNotice : ss.braveMessage}
+              </p>
+            )}
+
+            {sourceFilter === 'searxng' && ss.searxng && ss.searxng !== 'ok' && (
+              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+                {ss.searxng === 'unconfigured' ? t.searchEngine.searxngUnconfiguredNotice : ss.searxngMessage}
+              </p>
+            )}
+
+            {sourceFilter === 'openalex' && ss.openalex !== 'ok' && Boolean(ss.openalexMessage) && (
+              <p className="text-xs text-amber-900 bg-amber-50/70 border border-amber-200 rounded-lg px-3.5 py-2">
+                {ss.openalexMessage}
+              </p>
+            )}
+
+            {sourceFilter === 'google' && ss.google !== 'ok' && (
+              <p className="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
                 {ss.google === 'unconfigured'
                   ? t.searchEngine.googleUnconfiguredNotice
                   : ss.googleMessage}
@@ -360,8 +407,8 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
           {/* MAIN RESULTS + AI SYNTHESIS COLUMN */}
           <div className="lg:col-span-8 space-y-6">
             {/* AI KNOWLEDGE SYNTHESIS */}
-            {category !== 'images' && (
-              <section className="rounded-2xl border border-blue-200 bg-gradient-to-b from-blue-50/50 to-white p-6 space-y-5">
+            {category !== 'images' && searchResponse.allResultsForAi.length > 0 && (
+              <section className="rounded-2xl border border-blue-200 bg-gradient-to-b from-blue-50/50 to-white p-5 sm:p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-blue-100 pb-3">
                   <div className="flex items-center gap-2">
                     <Cpu className="w-4 h-4 text-[#1D4ED8]" aria-hidden="true" />
@@ -466,9 +513,22 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     )}
                   </div>
                 ) : (
-                  <div className="text-xs text-slate-600 space-y-1">
-                    <p className="font-semibold text-[#0A1628]">{t.aiAnswer.unavailableTitle}</p>
-                    <p>{aiAnswer?.errorMessage}</p>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-slate-600">
+                    <div className="space-y-1 min-w-0">
+                      <p className="font-semibold text-[#0A1628]">{t.aiAnswer.unavailableTitle}</p>
+                      <p className="leading-relaxed break-words">{aiAnswer?.errorMessage}</p>
+                    </div>
+                    {onRetryAi && (
+                      <button
+                        type="button"
+                        onClick={onRetryAi}
+                        disabled={loadingAi}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-blue-200 bg-white hover:border-[#1D4ED8] hover:text-[#1D4ED8] text-[#0A1628] text-xs font-semibold transition-colors shrink-0 self-start sm:self-center disabled:opacity-50"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>{t.aiAnswer.retryBtn}</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </section>
@@ -544,23 +604,23 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                         )}
                       </div>
 
-                      <h3 className="font-editorial text-lg md:text-xl font-semibold text-[#0A1628] leading-snug">
+                      <h3 className="font-editorial text-lg md:text-xl font-semibold text-[#0A1628] leading-snug break-words">
                         <a
                           href={item.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="hover:text-[#1D4ED8] hover:underline inline-flex items-baseline gap-1.5"
+                          className="hover:text-[#1D4ED8] hover:underline inline-flex items-baseline gap-1.5 max-w-full break-words"
                         >
-                          <span>{item.title}</span>
+                          <span className="min-w-0 break-words">{item.title}</span>
                           <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0 inline" />
                         </a>
                       </h3>
 
-                      <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
+                      <p className="text-sm text-slate-600 leading-relaxed line-clamp-3 break-words">
                         {item.description}
                       </p>
 
-                      <p className="text-[11px] text-slate-400 truncate" dir="ltr">
+                      <p className="text-[11px] text-slate-400 truncate max-w-full" dir="ltr">
                         {item.url}
                       </p>
 
@@ -583,7 +643,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                         href={item.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="sm:w-36 md:w-44 shrink-0 rounded-lg overflow-hidden border border-slate-100 self-start"
+                        className="w-full sm:w-36 md:w-44 shrink-0 rounded-lg overflow-hidden border border-slate-100 self-start"
                       >
                         <SmartImage
                           src={item.imageUrl}
@@ -599,23 +659,38 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               </div>
             )}
 
+            {/* LOAD MORE RESULTS */}
+            {onLoadMore && searchResponse.page < searchResponse.totalPages && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  disabled={loadingMore}
+                  onClick={onLoadMore}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#0A1628] bg-white hover:bg-[#0A1628] text-[#0A1628] hover:text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-50"
+                >
+                  {loadingMore && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+                  <span>{loadingMore ? t.searchEngine.loadingMoreBtn : t.searchEngine.loadMoreBtn}</span>
+                </button>
+              </div>
+            )}
+
             {/* PAGINATION */}
             {searchResponse.totalPages > 1 && (
               <nav
                 aria-label={t.searchEngine.paginationAria}
-                className="pt-4 border-t border-slate-200 flex items-center justify-between gap-4"
+                className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-4"
               >
                 <button
                   type="button"
                   disabled={searchResponse.page <= 1}
                   onClick={() => onPageChange(searchResponse.page - 1)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-[#0A1628] hover:border-[#1D4ED8] disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-[#0A1628] hover:border-[#1D4ED8] disabled:opacity-40"
                 >
                   <PrevIcon className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{t.searchEngine.paginationPrev}</span>
                 </button>
 
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
                   {getPaginationWindow(searchResponse.page, searchResponse.totalPages).map((p, idx) =>
                     p === 'ellipsis' ? (
                       <span key={`e-${idx}`} className="px-1.5 text-xs text-slate-400">
@@ -704,9 +779,14 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                       </p>
                       <dl className="divide-y divide-slate-100 text-xs">
                         {searchResponse.knowledgePanel.facts.map((f, i) => (
-                          <div key={i} className="py-2 flex items-baseline justify-between gap-3">
+                          <div
+                            key={i}
+                            className="py-2 flex flex-col sm:flex-row sm:items-baseline sm:justify-between gap-1 sm:gap-3"
+                          >
                             <dt className="font-semibold text-slate-600 shrink-0">{f.label}</dt>
-                            <dd className="text-[#0A1628] text-end">{f.value}</dd>
+                            <dd className="text-[#0A1628] text-start sm:text-end break-words min-w-0">
+                              {f.value}
+                            </dd>
                           </div>
                         ))}
                       </dl>

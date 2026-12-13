@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Loader2, LogOut, Menu, ShieldCheck, User as UserIcon, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
@@ -151,10 +151,13 @@ function KnowledgeBooksShell({
 
   const [searchResponse, setSearchResponse] = useState<SearchResponse | null>(null);
   const [loadingSearch, setLoadingSearch] = useState(false);
+  const [loadingMoreSearch, setLoadingMoreSearch] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const [aiAnswer, setAiAnswer] = useState<AiAnswerData | null>(null);
   const [loadingAi, setLoadingAi] = useState(false);
+  const aiCacheRef = useRef<Map<string, AiAnswerData>>(new Map());
+  const aiAbortRef = useRef<AbortController | null>(null);
 
   // News & Video feeds state
   const [activeNewsCategory, setActiveNewsCategory] = useState<string>('all');
@@ -266,6 +269,87 @@ function KnowledgeBooksShell({
     loadVideos();
   }, [authReady, user, loadVideos]);
 
+  const fetchAiSummary = useCallback(
+    async (opts: {
+      query: string;
+      language: Language;
+      sources: SearchResponse['allResultsForAi'];
+      bypassCache?: boolean;
+    }) => {
+      const cleanQ = opts.query.trim();
+      if (!cleanQ || opts.sources.length === 0) return;
+
+      const cacheKey = `${opts.language}::${cleanQ.toLowerCase()}::${opts.sources
+        .slice(0, 5)
+        .map((s) => s.url)
+        .join('|')}`;
+
+      if (!opts.bypassCache) {
+        const cached = aiCacheRef.current.get(cacheKey);
+        if (cached && cached.status === 'ok') {
+          setAiAnswer(cached);
+          setLoadingAi(false);
+          return;
+        }
+      }
+
+      if (aiAbortRef.current) {
+        aiAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      aiAbortRef.current = controller;
+      const timer = window.setTimeout(() => controller.abort(), 14000);
+
+      setLoadingAi(true);
+      try {
+        const aiRes = await fetch('/api/search/ai-answer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            query: cleanQ,
+            lang: opts.language,
+            sources: opts.sources,
+            bypassCache: Boolean(opts.bypassCache),
+          }),
+        });
+        if (!aiRes.ok) {
+          throw new Error(`HTTP ${aiRes.status}`);
+        }
+        const aiData = (await aiRes.json()) as AiAnswerData;
+        if (aiAbortRef.current === controller) {
+          setAiAnswer(aiData);
+          if (aiData.status === 'ok') {
+            if (aiCacheRef.current.size >= 50) {
+              const firstKey = aiCacheRef.current.keys().next().value;
+              if (firstKey) aiCacheRef.current.delete(firstKey);
+            }
+            aiCacheRef.current.set(cacheKey, aiData);
+          }
+        }
+      } catch (err) {
+        if (aiAbortRef.current === controller) {
+          const isTimeout =
+            err instanceof Error &&
+            (err.name === 'AbortError' || err.message.toLowerCase().includes('abort'));
+          setAiAnswer({
+            status: 'error',
+            errorMessage: isTimeout ? t.aiAnswer.timeoutError : t.aiAnswer.unavailableTitle,
+            sourcedFacts: [],
+            aiExplanation: '',
+            citations: [],
+          });
+        }
+      } finally {
+        window.clearTimeout(timer);
+        if (aiAbortRef.current === controller) {
+          setLoadingAi(false);
+        }
+      }
+    },
+    [t.aiAnswer.timeoutError, t.aiAnswer.unavailableTitle]
+  );
+
   const executeSearch = useCallback(
     async (opts: {
       query: string;
@@ -281,8 +365,14 @@ function KnowledgeBooksShell({
 
       setLoadingSearch(true);
       setSearchError(null);
-      setAiAnswer(null);
-      setLoadingAi(false);
+      if (opts.page === 1) {
+        if (aiAbortRef.current) {
+          aiAbortRef.current.abort();
+          aiAbortRef.current = null;
+        }
+        setAiAnswer(null);
+        setLoadingAi(false);
+      }
 
       try {
         const res =
@@ -320,38 +410,29 @@ function KnowledgeBooksShell({
 
         // Fetch grounded AI answer for non-image searches when retrieved sources exist
         if (opts.category !== 'images' && data.allResultsForAi.length > 0 && opts.page === 1) {
-          setLoadingAi(true);
-          try {
-            const aiRes = await fetch('/api/search/ai-answer', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                query: cleanQ,
-                lang: opts.language,
-                sources: data.allResultsForAi,
-              }),
-            });
-            const aiData = (await aiRes.json()) as AiAnswerData;
-            setAiAnswer(aiData);
-          } catch {
-            setAiAnswer({
-              status: 'error',
-              errorMessage: t.aiAnswer.unavailableTitle,
-              sourcedFacts: [],
-              aiExplanation: '',
-              citations: [],
-            });
-          } finally {
-            setLoadingAi(false);
-          }
+          void fetchAiSummary({
+            query: cleanQ,
+            language: opts.language,
+            sources: data.allResultsForAi,
+          });
         }
       } catch {
         setSearchError(t.states.feedUnavailableDesc);
         setLoadingSearch(false);
       }
     },
-    [t.aiAnswer.unavailableTitle, t.states.feedUnavailableDesc]
+    [fetchAiSummary, t.states.feedUnavailableDesc]
   );
+
+  const handleRetryAiSummary = useCallback(() => {
+    if (!activeQuery || !searchResponse || searchResponse.allResultsForAi.length === 0) return;
+    void fetchAiSummary({
+      query: activeQuery,
+      language: lang,
+      sources: searchResponse.allResultsForAi,
+      bypassCache: true,
+    });
+  }, [activeQuery, fetchAiSummary, lang, searchResponse]);
 
   const executeNewsSearch = useCallback(
     async (opts: {
@@ -546,6 +627,58 @@ function KnowledgeBooksShell({
     }
   }
 
+  async function handleLoadMoreSearch() {
+    if (!activeQuery || !searchResponse || loadingMoreSearch) return;
+    if (searchResponse.page >= searchResponse.totalPages) return;
+    const nextPage = searchResponse.page + 1;
+    setLoadingMoreSearch(true);
+    try {
+      const cleanQ = activeQuery.trim();
+      const res =
+        cleanQ.length > 1500
+          ? await fetch('/api/search', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                query: cleanQ,
+                lang,
+                category: searchCategory,
+                sort: sortOrder,
+                source: sourceFilter,
+                verified: verifiedOnly,
+                page: nextPage,
+              }),
+            })
+          : await fetch(
+              `/api/search?${new URLSearchParams({
+                q: cleanQ,
+                lang,
+                category: searchCategory,
+                sort: sortOrder,
+                source: sourceFilter,
+                verified: String(verifiedOnly),
+                page: String(nextPage),
+              }).toString()}`
+            );
+      if (!res.ok) return;
+      const nextData = (await res.json()) as SearchResponse;
+      setSearchPage(nextData.page);
+      setSearchResponse((prev) => {
+        if (!prev) return nextData;
+        const seen = new Set(prev.results.map((item) => item.url.toLowerCase()));
+        const appended = nextData.results.filter((item) => !seen.has(item.url.toLowerCase()));
+        return {
+          ...nextData,
+          results: [...prev.results, ...appended],
+          knowledgePanel: prev.knowledgePanel ?? nextData.knowledgePanel,
+          allResultsForAi: prev.allResultsForAi.length > 0 ? prev.allResultsForAi : nextData.allResultsForAi,
+        };
+      });
+    } finally {
+      setLoadingMoreSearch(false);
+    }
+  }
+
   const relatedArticles = useMemo(() => {
     if (!selectedArticle) return [];
     return articles.filter(
@@ -604,19 +737,19 @@ function KnowledgeBooksShell({
   // Public Dashboard is openly accessible to all visitors without signing in
   if (!user && view === 'dashboard') {
     return (
-      <div className="min-h-screen flex flex-col bg-white text-[#0A1628]">
+      <div className="min-h-screen flex flex-col bg-white text-[#0A1628] overflow-x-clip">
         <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 min-h-16 py-2 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
             <button
               type="button"
               onClick={navigateHome}
-              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md"
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md min-w-0"
               aria-label={t.nav.homeAria}
             >
               <KnowledgeBooksLogo />
             </button>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <div
                 className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5"
                 role="group"
@@ -633,7 +766,7 @@ function KnowledgeBooksShell({
                     key={opt.code}
                     type="button"
                     onClick={() => setLang(opt.code)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    className={`px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                       lang === opt.code
                         ? 'bg-[#0A1628] text-white'
                         : 'text-slate-600 hover:text-[#0A1628]'
@@ -647,7 +780,7 @@ function KnowledgeBooksShell({
               <button
                 type="button"
                 onClick={navigateHome}
-                className="px-3.5 py-1.5 rounded-lg bg-[#0A1628] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-lg bg-[#0A1628] hover:bg-[#1D4ED8] text-white text-[11px] sm:text-xs font-semibold whitespace-nowrap transition-colors"
               >
                 {t.publicDashboard.signInBtn}
               </button>
@@ -655,7 +788,7 @@ function KnowledgeBooksShell({
           </div>
         </header>
 
-        <main className="flex-1">
+        <main className="flex-1 min-w-0">
           <PublicDashboardView
             lang={lang}
             t={t}
@@ -706,15 +839,15 @@ function KnowledgeBooksShell({
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-[#0A1628]">
+    <div className="min-h-screen flex flex-col bg-white text-[#0A1628] overflow-x-clip">
       {/* Clean 3-Zone Top Bar (NO Admin or Login buttons) */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 min-h-14 sm:min-h-16 py-2 sm:py-0 sm:h-16 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Zone 1: Brand Mark */}
           <button
             type="button"
             onClick={navigateHome}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md min-w-0"
             aria-label={t.nav.homeAria}
           >
             <KnowledgeBooksLogo />
@@ -827,7 +960,7 @@ function KnowledgeBooksShell({
           </nav>
 
           {/* Zone 3: Language Switcher (EN | FR | العربية) + Mobile Menu Trigger */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
               className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5"
               role="group"
@@ -844,7 +977,7 @@ function KnowledgeBooksShell({
                   key={opt.code}
                   type="button"
                   onClick={() => setLang(opt.code)}
-                  className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  className={`px-1.5 sm:px-2.5 py-1 text-[11px] sm:text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                     lang === opt.code
                       ? 'bg-[#0A1628] text-white'
                       : 'text-slate-600 hover:text-[#0A1628]'
@@ -865,7 +998,8 @@ function KnowledgeBooksShell({
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
-              className="md:hidden p-2 rounded-lg border border-slate-200 text-[#0A1628]"
+              aria-expanded={mobileMenuOpen}
+              className="md:hidden p-1.5 sm:p-2 rounded-lg border border-slate-200 text-[#0A1628] shrink-0"
               aria-label={t.nav.menuAria}
             >
               {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -873,17 +1007,110 @@ function KnowledgeBooksShell({
           </div>
         </div>
 
+        {/* Always-Visible Mobile Section Navigation Strip (all sections directly accessible on mobile) */}
+        <nav
+          aria-label={t.nav.sections}
+          className="md:hidden border-t border-slate-100 bg-slate-50/90 px-3 py-2 flex items-center gap-1.5 overflow-x-auto"
+        >
+          <button
+            type="button"
+            onClick={navigateHome}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'home' || view === 'search'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.nav.search}
+          </button>
+          <button
+            type="button"
+            onClick={() => navigateNewsCategory('world')}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'news' && activeNewsCategory === 'world'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.nav.news}
+          </button>
+          <button
+            type="button"
+            onClick={() => openNewsSearchView(newsSearchQuery, 'all')}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'news-search'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.newsSearch.navLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setView('videos');
+              setMobileMenuOpen(false);
+            }}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'videos'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.nav.videos}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setView('discover');
+              setMobileMenuOpen(false);
+            }}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'discover'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-slate-700'
+            }`}
+          >
+            {t.nav.discover}
+          </button>
+          <button
+            type="button"
+            onClick={navigatePublicDashboard}
+            className={`px-2.5 py-1.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              view === 'dashboard'
+                ? 'bg-[#0A1628] text-white'
+                : 'bg-white border border-slate-200 text-[#1D4ED8]'
+            }`}
+          >
+            {t.publicDashboard.navLabel}
+          </button>
+          {categories.map((cat) => (
+            <button
+              key={`mob-strip-${cat.id}`}
+              type="button"
+              onClick={() => navigateNewsCategory(cat.slug)}
+              className={`px-2.5 py-1.5 rounded-md text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                view === 'news' && activeNewsCategory === cat.slug
+                  ? 'bg-[#0A1628] text-white'
+                  : 'bg-white border border-slate-200 text-slate-700'
+              }`}
+            >
+              {cat.labels[lang] || cat.labels.en}
+            </button>
+          ))}
+        </nav>
+
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3">
-            <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 max-h-[calc(100dvh-7rem)] overflow-y-auto">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-[#0A1628] truncate">
                   {user.displayName || user.email}
                 </p>
                 <p className="text-[11px] text-slate-500 truncate">{user.email}</p>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
                 <button
                   type="button"
                   onClick={() => {
@@ -909,14 +1136,21 @@ function KnowledgeBooksShell({
               <button
                 type="button"
                 onClick={navigateHome}
-                className="text-start px-3 py-2.5 rounded-lg text-sm font-medium bg-slate-50 text-[#0A1628]"
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium bg-slate-50 text-[#0A1628]"
               >
                 {t.nav.search}
               </button>
               <button
                 type="button"
+                onClick={() => navigateNewsCategory('world')}
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium bg-slate-50 text-[#0A1628]"
+              >
+                {t.nav.news}
+              </button>
+              <button
+                type="button"
                 onClick={() => openNewsSearchView(newsSearchQuery, 'all')}
-                className="text-start px-3 py-2.5 rounded-lg text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
               >
                 {t.newsSearch.navLabel}
               </button>
@@ -926,7 +1160,7 @@ function KnowledgeBooksShell({
                   setView('videos');
                   setMobileMenuOpen(false);
                 }}
-                className="text-start px-3 py-2.5 rounded-lg text-sm font-medium bg-slate-50 text-[#0A1628]"
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium bg-slate-50 text-[#0A1628]"
               >
                 {t.nav.videos}
               </button>
@@ -936,14 +1170,14 @@ function KnowledgeBooksShell({
                   setView('discover');
                   setMobileMenuOpen(false);
                 }}
-                className="text-start px-3 py-2.5 rounded-lg text-sm font-medium bg-slate-50 text-[#0A1628]"
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium bg-slate-50 text-[#0A1628]"
               >
                 {t.nav.discover}
               </button>
               <button
                 type="button"
                 onClick={navigatePublicDashboard}
-                className="text-start px-3 py-2.5 rounded-lg text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
+                className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
               >
                 {t.publicDashboard.navLabel}
               </button>
@@ -952,7 +1186,7 @@ function KnowledgeBooksShell({
                   key={cat.id}
                   type="button"
                   onClick={() => navigateNewsCategory(cat.slug)}
-                  className="text-start px-3 py-2.5 rounded-lg text-sm font-medium bg-slate-50 text-[#0A1628]"
+                  className="text-start px-3 py-2.5 min-h-[44px] rounded-lg text-xs sm:text-sm font-medium bg-slate-50 text-[#0A1628]"
                 >
                   {cat.labels[lang] || cat.labels.en}
                 </button>
@@ -966,7 +1200,7 @@ function KnowledgeBooksShell({
       {view !== 'home' && view !== 'news-search' && view !== 'dashboard' && (
         <div className="border-b border-slate-200 bg-slate-50/70 py-3">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center gap-3">
-            <div className="flex-1 max-w-2xl">
+            <div className="flex-1 w-full max-w-2xl min-w-0">
               <SearchBar
                 value={searchInput}
                 onChange={setSearchInput}
@@ -983,7 +1217,7 @@ function KnowledgeBooksShell({
             </div>
 
             {view === 'news' && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 min-w-0">
                 {categories.map((cat) => (
                   <button
                     key={cat.id}
@@ -1005,7 +1239,7 @@ function KnowledgeBooksShell({
       )}
 
       {/* Main Content */}
-      <main className="flex-1">
+      <main className="flex-1 min-w-0">
         <AnimatePresence mode="wait">
           <motion.div
             key={`${view}-${activeNewsCategory}-${lang}`}
@@ -1013,6 +1247,7 @@ function KnowledgeBooksShell({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="min-w-0"
           >
             {view === 'search' ? (
               <SearchResultsView
@@ -1020,6 +1255,7 @@ function KnowledgeBooksShell({
                 t={t}
                 searchResponse={searchResponse}
                 loading={loadingSearch}
+                loadingMore={loadingMoreSearch}
                 error={searchError}
                 aiAnswer={aiAnswer}
                 loadingAi={loadingAi}
@@ -1032,6 +1268,8 @@ function KnowledgeBooksShell({
                 onSourceFilterChange={handleSourceFilterChange}
                 onVerifiedOnlyChange={handleVerifiedOnlyChange}
                 onPageChange={handlePageChange}
+                onLoadMore={() => void handleLoadMoreSearch()}
+                onRetryAi={handleRetryAiSummary}
                 onSelectVideo={handleSelectVideo}
                 onQuickSearch={(q) => handleRunSearch(q)}
               />

@@ -127,13 +127,16 @@ export function parseLanguage(val: unknown): Language {
 
 const VALID_CATEGORIES = new Set<SearchCategory>([
   'all',
-  'news',
-  'images',
+  'web',
+  'academic',
+  'books',
   'videos',
+  'news',
+  'programming',
+  'images',
   'science',
   'education',
   'technology',
-  'books',
 ]);
 
 export function parseSearchCategory(val: unknown): SearchCategory {
@@ -144,6 +147,9 @@ export function parseSearchCategory(val: unknown): SearchCategory {
 }
 
 const VALID_SOURCES = new Set<SearchSourceKind>([
+  'brave',
+  'searxng',
+  'oxford',
   'google',
   'googlebooks',
   'news',

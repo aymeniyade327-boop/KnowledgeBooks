@@ -12,7 +12,7 @@ export const KnowledgeBooksLogo: React.FC<LogoProps> = ({ variant = 'dark', size
   const dim = size === 'sm' ? 28 : 34;
 
   return (
-    <span className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0">
+    <span className="inline-flex items-center gap-1.5 sm:gap-2.5 whitespace-nowrap min-w-0 max-w-full">
       <svg
         width={dim}
         height={dim}
@@ -20,7 +20,7 @@ export const KnowledgeBooksLogo: React.FC<LogoProps> = ({ variant = 'dark', size
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className="shrink-0"
+        className={`shrink-0 ${size === 'sm' ? 'w-6 h-6 sm:w-7 sm:h-7' : 'w-6 h-6 sm:w-[34px] sm:h-[34px]'}`}
       >
         {/* Outer globe meridian ring */}
         <circle cx="18" cy="18" r="15.5" stroke={navyFill} strokeWidth="1.5" strokeOpacity="0.22" />
@@ -54,7 +54,7 @@ export const KnowledgeBooksLogo: React.FC<LogoProps> = ({ variant = 'dark', size
         <path d="M21.5 15.6H26.2" stroke={accentStroke} strokeWidth="1.3" strokeLinecap="round" />
         <path d="M21.5 18.8H26.2" stroke={accentStroke} strokeWidth="1.3" strokeLinecap="round" strokeOpacity="0.7" />
       </svg>
-      <span className={`font-editorial text-xl font-bold tracking-tight ${textColor}`}>
+      <span className={`font-editorial text-sm sm:text-xl font-bold tracking-tight truncate ${textColor}`}>
         Knowledge<span className={variant === 'light' ? 'text-blue-400' : 'text-[#1D4ED8]'}>Books</span>
       </span>
     </span>

@@ -35,14 +35,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0A1628] bg-gradient-to-br from-[#0A1628] via-[#0E1E38] to-[#132A4E] flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#0A1628] bg-gradient-to-br from-[#0A1628] via-[#0E1E38] to-[#132A4E] flex items-start sm:items-center justify-center p-3 sm:p-6 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="kb-login-title"
     >
-      <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
+      <div className="my-auto w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 sm:p-8 space-y-6">
         {/* Top Row: Brand Logo + Language Switcher */}
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-b border-slate-100 pb-4">
           <KnowledgeBooksLogo />
           <div
             className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5 shrink-0"

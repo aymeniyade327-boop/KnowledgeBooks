@@ -35,9 +35,12 @@ export interface TranslationDictionary {
     quickTopics: string[];
     categories: {
       all: string;
+      web: string;
       news: string;
       images: string;
       videos: string;
+      academic: string;
+      programming: string;
       science: string;
       education: string;
       technology: string;
@@ -50,6 +53,9 @@ export interface TranslationDictionary {
       newest: string;
       sourceLabel: string;
       allSources: string;
+      braveSource: string;
+      searxngSource: string;
+      oxfordSource: string;
       google: string;
       googleBooksSource: string;
       newsSource: string;
@@ -67,12 +73,16 @@ export interface TranslationDictionary {
     resultsCount: string;
     noResultsTitle: string;
     noResultsDesc: string;
+    braveUnconfiguredNotice: string;
+    searxngUnconfiguredNotice: string;
     googleUnconfiguredNotice: string;
     facebookUnconfiguredNotice: string;
     understoodQueryLabel: string;
     fallbackNoticePrefix: string;
     fallbackNoticeSuffix: string;
     searchingStatus: string;
+    loadMoreBtn: string;
+    loadingMoreBtn: string;
     paginationPrev: string;
     paginationNext: string;
     paginationAria: string;
@@ -82,6 +92,9 @@ export interface TranslationDictionary {
     watchVideo: string;
     openSource: string;
     sourceShortNames: {
+      brave: string;
+      searxng: string;
+      oxford: string;
       openalex: string;
       crossref: string;
       openlibrary: string;
@@ -95,6 +108,7 @@ export interface TranslationDictionary {
     sourceStatus: {
       ok: string;
       unconfigured: string;
+      rate_limited: string;
       unavailable: string;
       error: string;
     };
@@ -118,6 +132,8 @@ export interface TranslationDictionary {
     citationsHeading: string;
     disclaimer: string;
     unavailableTitle: string;
+    retryBtn: string;
+    timeoutError: string;
   };
   search: {
     placeholder: string;
@@ -351,13 +367,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       quickTopics: ['James Webb Space Telescope', 'Quantum Computing', 'Climate Change', 'Renewable Energy', 'Ibn Khaldun'],
       categories: {
         all: 'All',
-        news: 'News',
-        images: 'Images',
+        web: 'Web',
+        academic: 'Academic',
+        books: 'Books',
         videos: 'Videos',
+        news: 'News',
+        programming: 'Programming',
+        images: 'Images',
         science: 'Science',
         education: 'Education',
         technology: 'Technology',
-        books: 'Books',
       },
       filters: {
         advancedFilters: 'Filters',
@@ -366,6 +385,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'Newest',
         sourceLabel: 'Source',
         allSources: 'All Sources',
+        braveSource: 'Brave Search API',
+        searxngSource: 'SearXNG Metasearch',
+        oxfordSource: 'University of Oxford (ORA)',
         google: 'Google',
         googleBooksSource: 'Google Books',
         newsSource: 'International News',
@@ -384,14 +406,20 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsTitle: 'No matching verified records found',
       noResultsDesc:
         'Try broadening your search terms, switching to All categories, or changing language edition.',
+      braveUnconfiguredNotice:
+        'Brave Search API is not configured on this server (add BRAVE_SEARCH_API_KEY in server environment variables).',
+      searxngUnconfiguredNotice:
+        'SearXNG JSON metasearch is not configured on this server (add SEARXNG_URL in server environment variables).',
       googleUnconfiguredNotice:
-        'Google Programmable Search API is not configured on this server. Displaying live verified results from OpenAlex, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, International News, and YouTube.',
+        'Google Programmable Search API is not configured on this server. Displaying live verified results from University of Oxford, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, International News, and YouTube.',
       facebookUnconfiguredNotice:
         'Facebook Page news feed is not configured on this server (requires FACEBOOK_ACCESS_TOKEN in server Secrets).',
       understoodQueryLabel: 'Smart query focus',
       fallbackNoticePrefix: 'Some sources could not be reached right now (',
       fallbackNoticeSuffix: '); showing live results from available global indexes.',
       searchingStatus: 'Searching global knowledge indexes...',
+      loadMoreBtn: 'Load More Results',
+      loadingMoreBtn: 'Loading more...',
       paginationPrev: 'Previous',
       paginationNext: 'Next',
       paginationAria: 'Pagination',
@@ -401,6 +429,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'Watch Video',
       openSource: 'Open Source',
       sourceShortNames: {
+        brave: 'Brave Search',
+        searxng: 'SearXNG',
+        oxford: 'University of Oxford',
         openalex: 'OpenAlex',
         crossref: 'Crossref',
         openlibrary: 'Open Library',
@@ -414,6 +445,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       sourceStatus: {
         ok: 'ok',
         unconfigured: 'unconfigured',
+        rate_limited: 'rate-limited',
         unavailable: 'unavailable',
         error: 'error',
       },
@@ -438,6 +470,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       disclaimer:
         'Sourced facts cite retrieved records directly. The overview is AI-generated strictly from those sources—click any citation to inspect the primary publisher.',
       unavailableTitle: 'AI synthesis unavailable',
+      retryBtn: 'Retry Summary',
+      timeoutError: 'AI synthesis timed out. Original search results remain available below.',
     },
     search: {
       placeholder: 'Search world news, science, documentaries...',
@@ -574,7 +608,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'Discover the world. Understand everything. Global knowledge search & multilingual journalism with direct publisher attribution.',
-      editorialPolicy: 'Google Search · OpenAlex · Open Library · International Press · EN / FR / AR',
+      editorialPolicy: 'University of Oxford · Crossref · OpenAlex · Open Library · GitHub · International Press · EN / FR / AR',
       copyright: 'KnowledgeBooks Global Search & Media Platform',
     },
     auth: {
@@ -687,13 +721,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       quickTopics: ['Télescope James-Webb', 'Informatique quantique', 'Changement climatique', 'Énergie renouvelable', 'Ibn Khaldoun'],
       categories: {
         all: 'Tout',
-        news: 'Actualités',
-        images: 'Images',
+        web: 'Web',
+        academic: 'Académique',
+        books: 'Livres',
         videos: 'Vidéos',
+        news: 'Actualités',
+        programming: 'Programmation',
+        images: 'Images',
         science: 'Sciences',
         education: 'Éducation',
         technology: 'Technologie',
-        books: 'Livres',
       },
       filters: {
         advancedFilters: 'Filtres',
@@ -702,6 +739,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'Plus récents',
         sourceLabel: 'Source',
         allSources: 'Toutes les sources',
+        braveSource: 'Brave Search API',
+        searxngSource: 'Métamoteur SearXNG',
+        oxfordSource: 'Université d’Oxford (ORA)',
         google: 'Google',
         googleBooksSource: 'Google Livres',
         newsSource: 'Presse internationale',
@@ -720,14 +760,20 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsTitle: 'Aucun résultat vérifié correspondant',
       noResultsDesc:
         'Essayez d’élargir vos mots-clés, de sélectionner Tout ou de changer de langue.',
+      braveUnconfiguredNotice:
+        'Brave Search API n’est pas configuré sur ce serveur (ajoutez BRAVE_SEARCH_API_KEY dans les variables serveur).',
+      searxngUnconfiguredNotice:
+        'Aucune instance SearXNG JSON n’est configurée sur ce serveur (ajoutez SEARXNG_URL dans les variables serveur).',
       googleUnconfiguredNotice:
-        'Google Programmable Search n’est pas configuré sur ce serveur. Affichage des résultats en direct depuis OpenAlex, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, Presse internationale et YouTube.',
+        'Google Programmable Search n’est pas configuré sur ce serveur. Affichage des résultats en direct depuis l’Université d’Oxford, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, Presse internationale et YouTube.',
       facebookUnconfiguredNotice:
         'Le flux d’actualités des Pages Facebook n’est pas configuré sur ce serveur (requiert FACEBOOK_ACCESS_TOKEN dans les Secrets).',
       understoodQueryLabel: 'Mots-clés analysés',
       fallbackNoticePrefix: 'Certaines sources sont momentanément inaccessibles (',
       fallbackNoticeSuffix: ') ; affichage des résultats en direct depuis les autres index mondiaux disponibles.',
       searchingStatus: 'Recherche dans les index mondiaux...',
+      loadMoreBtn: 'Charger plus de résultats',
+      loadingMoreBtn: 'Chargement...',
       paginationPrev: 'Précédent',
       paginationNext: 'Suivant',
       paginationAria: 'Pagination',
@@ -737,6 +783,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'Regarder',
       openSource: 'Ouvrir la source',
       sourceShortNames: {
+        brave: 'Brave Search',
+        searxng: 'SearXNG',
+        oxford: 'Université d’Oxford',
         openalex: 'OpenAlex',
         crossref: 'Crossref',
         openlibrary: 'Open Library',
@@ -750,6 +799,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       sourceStatus: {
         ok: 'actif',
         unconfigured: 'non configuré',
+        rate_limited: 'limité (quota)',
         unavailable: 'indisponible',
         error: 'erreur',
       },
@@ -774,6 +824,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       disclaimer:
         'Les faits sourcés citent directement les documents récupérés. L’aperçu est généré par l’IA à partir de ces seules sources.',
       unavailableTitle: 'Synthèse IA indisponible',
+      retryBtn: 'Réessayer la synthèse',
+      timeoutError: 'La synthèse IA a expiré. Les résultats de recherche restent disponibles ci-dessous.',
     },
     search: {
       placeholder: 'Rechercher actualités, sciences, documentaires...',
@@ -910,7 +962,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'Découvrir le monde. Tout comprendre. Moteur de recherche mondial et agrégation multilingue.',
-      editorialPolicy: 'Google Search · OpenAlex · Open Library · Presse internationale · EN / FR / AR',
+      editorialPolicy: 'Université d’Oxford · Crossref · OpenAlex · Open Library · GitHub · Presse internationale · EN / FR / AR',
       copyright: 'Plateforme mondiale KnowledgeBooks',
     },
     auth: {
@@ -1023,13 +1075,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       quickTopics: ['تلسكوب جيمس ويب', 'الحوسبة الكمومية', 'التغير المناخي', 'ابن خلدون', 'الطاقة المتجددة'],
       categories: {
         all: 'الكل',
-        news: 'الأخبار',
-        images: 'الصور',
+        web: 'الويب',
+        academic: 'الأبحاث الأكاديمية',
+        books: 'الكتب',
         videos: 'الفيديو',
+        news: 'الأخبار',
+        programming: 'البرمجة',
+        images: 'الصور',
         science: 'العلوم',
         education: 'التعليم',
         technology: 'التكنولوجيا',
-        books: 'الكتب',
       },
       filters: {
         advancedFilters: 'تصفية متقدمة',
@@ -1038,6 +1093,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'الأحدث',
         sourceLabel: 'المصدر',
         allSources: 'جميع المصادر',
+        braveSource: 'محرك Brave Search',
+        searxngSource: 'محرك SearXNG الجامع',
+        oxfordSource: 'جامعة أكسفورد (ORA)',
         google: 'جوجل',
         googleBooksSource: 'كتب جوجل',
         newsSource: 'الأخبار الدولية',
@@ -1056,14 +1114,20 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsTitle: 'لم يتم العثور على نتائج مطابقة',
       noResultsDesc:
         'جرّب استخدام كلمات بحث أوسع أو الانتقال إلى فئة الكل أو تغيير لغة البحث.',
+      braveUnconfiguredNotice:
+        'محرك Brave Search API غير مفعّل على الخادم حالياً (يتطلب إضافة BRAVE_SEARCH_API_KEY في متغيرات البيئة).',
+      searxngUnconfiguredNotice:
+        'خادم SearXNG غير مفعّل على الخادم حالياً (يتطلب إضافة SEARXNG_URL في متغيرات البيئة).',
       googleUnconfiguredNotice:
-        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من أوبن أليكس وCrossref والمكتبة المفتوحة وStack Overflow وGitHub وOpenStreetMap والأخبار الدولية ويوتيوب.',
+        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من جامعة أكسفورد وCrossref والمكتبة المفتوحة وStack Overflow وGitHub وOpenStreetMap والأخبار الدولية ويوتيوب.',
       facebookUnconfiguredNotice:
         'خلاصة أخبار صفحات فيسبوك غير مفعّلة على الخادم حالياً (تتطلب إضافة FACEBOOK_ACCESS_TOKEN في إعدادات الأسرار على الخادم).',
       understoodQueryLabel: 'محور البحث المستخرج',
       fallbackNoticePrefix: 'تعذّر الوصول مؤقتاً إلى بعض المصادر (',
       fallbackNoticeSuffix: ')؛ يتم عرض النتائج الحية من المصادر العالمية الأخرى المتاحة.',
       searchingStatus: 'جاري البحث في الفهارس المعرفية العالمية...',
+      loadMoreBtn: 'تحميل المزيد من النتائج',
+      loadingMoreBtn: 'جارٍ التحميل...',
       paginationPrev: 'السابق',
       paginationNext: 'التالي',
       paginationAria: 'ترقيم الصفحات',
@@ -1073,6 +1137,9 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'مشاهدة الفيديو',
       openSource: 'فتح المصدر',
       sourceShortNames: {
+        brave: 'Brave Search',
+        searxng: 'SearXNG',
+        oxford: 'جامعة أكسفورد',
         openalex: 'أوبن أليكس',
         crossref: 'Crossref',
         openlibrary: 'المكتبة المفتوحة',
@@ -1086,6 +1153,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       sourceStatus: {
         ok: 'نشط',
         unconfigured: 'غير مفعّل',
+        rate_limited: 'تجاوز الحد مؤقتاً',
         unavailable: 'غير متاح',
         error: 'خطأ',
       },
@@ -1110,6 +1178,8 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       disclaimer:
         'تستند الحقائق أعلاه مباشرة إلى المصادر المسترجعة، بينما يُعد الشرح العام صياغة بالذكاء الاصطناعي بالاعتماد عليها فقط. انقر على أي مرجع للتحقق من الناشر الأصلي.',
       unavailableTitle: 'ملخص الذكاء الاصطناعي غير متاح',
+      retryBtn: 'إعادة محاولة التلخيص',
+      timeoutError: 'انتهت مهلة إنشاء ملخص الذكاء الاصطناعي. نتائج البحث الأصلية معروضة بشكل طبيعي أدناه.',
     },
     search: {
       placeholder: 'ابحث في الأخبار العالمية، العلوم، الوثائقيات...',
@@ -1246,7 +1316,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'اكتشف العالم. افهم كل شيء. محرك بحث معرفي عالمي وإعلام متعدد اللغات يحيل دائماً للمصادر الأصلية.',
-      editorialPolicy: 'بحث جوجل · أوبن أليكس · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
+      editorialPolicy: 'جامعة أكسفورد · Crossref · أوبن أليكس · المكتبة المفتوحة · GitHub · الصحافة الدولية · عربي / فرنسي / إنجليزي',
       copyright: 'منصة KnowledgeBooks العالمية للبحث والمعرفة',
     },
     auth: {

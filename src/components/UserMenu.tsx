@@ -43,7 +43,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="inline-flex items-center gap-2 ps-1.5 pe-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
+        className="inline-flex items-center gap-1 sm:gap-2 ps-1 sm:ps-1.5 pe-1.5 sm:pe-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:border-[#1D4ED8] transition-colors whitespace-nowrap shrink-0"
       >
         {user.photoURL && !imgFailed ? (
           <img
@@ -51,10 +51,10 @@ export const UserMenu: React.FC<UserMenuProps> = ({
             alt={displayName}
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className="w-7 h-7 rounded-full object-cover border border-slate-200 shrink-0"
+            className="w-6 h-6 sm:w-7 sm:h-7 rounded-full object-cover border border-slate-200 shrink-0"
           />
         ) : (
-          <span className="w-7 h-7 rounded-full bg-[#0A1628] text-white text-xs font-bold flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#0A1628] text-white text-xs font-bold flex items-center justify-center shrink-0">
             {initial}
           </span>
         )}
@@ -65,7 +65,7 @@ export const UserMenu: React.FC<UserMenuProps> = ({
       </button>
 
       {open && (
-        <div className="absolute top-full mt-2 end-0 w-72 rounded-xl border border-slate-200 bg-white shadow-xl p-4 z-50 space-y-3">
+        <div className="absolute top-full mt-2 end-0 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-slate-200 bg-white shadow-xl p-4 z-50 space-y-3">
           {/* User Identity Summary: Photo, Name, Email */}
           <div className="flex items-center gap-3 pb-3 border-b border-slate-100">
             {user.photoURL && !imgFailed ? (

@@ -72,16 +72,16 @@ export const ArticleCard: React.FC<ArticleCardProps> = ({
           </p>
         </div>
 
-        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <VerificationBadge status={article.verificationStatus} t={t} />
           <a
             href={article.sourceUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1D4ED8] whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-[#1D4ED8] min-w-0 max-w-full transition-colors"
           >
-            <span>{article.sourceDomain}</span>
-            <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="truncate max-w-[140px] sm:max-w-[160px]">{article.sourceDomain}</span>
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           </a>
         </div>
       </div>

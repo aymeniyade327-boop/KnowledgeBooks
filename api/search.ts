@@ -23,11 +23,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     isPost && typeof (body.q ?? body.query) === 'string'
       ? String(body.q ?? body.query)
       : (params.get('q') ?? '');
-  const query = rawQuery.replace(/\s+/g, ' ').trim();
-  if (!query) {
+  // Remove ASCII control characters while preserving Arabic, French, English, and punctuation
+  const sanitized = rawQuery
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!sanitized) {
     sendJson(res, 400, { error: 'Search query is required.' });
     return;
   }
+
+  const query = sanitized.length > 4000 ? sanitized.slice(0, 4000).trim() : sanitized;
 
   try {
     const lang = parseLanguage(isPost ? body.lang : params.get('lang'));
@@ -38,7 +46,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const rawVerified = isPost ? body.verified : params.get('verified');
     const verifiedOnly = rawVerified === true || rawVerified === 'true';
     const rawPage = isPost ? body.page : params.get('page');
-    const page = Math.max(1, Number.parseInt(String(rawPage ?? '1'), 10) || 1);
+    const page = Math.min(50, Math.max(1, Number.parseInt(String(rawPage ?? '1'), 10) || 1));
+    const rawPageSize = isPost ? body.pageSize : params.get('pageSize');
+    const parsedPageSize = Number.parseInt(String(rawPageSize ?? '10'), 10);
+    const pageSize = Number.isFinite(parsedPageSize)
+      ? Math.min(30, Math.max(5, parsedPageSize))
+      : 10;
 
     const result = await runGlobalSearch({
       query,
@@ -48,7 +61,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       sourceFilter,
       verifiedOnly,
       page,
-      pageSize: 10,
+      pageSize,
     });
 
     const cacheHeader =

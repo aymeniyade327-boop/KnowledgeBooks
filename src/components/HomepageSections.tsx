@@ -78,14 +78,14 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
               {activeCatLabel}
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto min-w-0">
             {onOpenNewsSearch && (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   onOpenNewsSearch(inlineNewsQuery.trim(), activeCategory);
                 }}
-                className="flex items-center rounded-lg border border-slate-200 bg-white focus-within:border-[#1D4ED8] px-2.5 py-1 gap-2"
+                className="flex items-center w-full sm:w-auto min-w-0 rounded-lg border border-slate-200 bg-white focus-within:border-[#1D4ED8] px-2.5 py-1 gap-2"
               >
                 <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
                 <input
@@ -94,7 +94,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                   onChange={(e) => setInlineNewsQuery(e.target.value)}
                   placeholder={t.newsSearch.placeholder}
                   aria-label={t.newsSearch.openDedicatedBtn}
-                  className="w-44 sm:w-56 text-xs text-[#0A1628] placeholder:text-slate-400 focus:outline-none"
+                  className="flex-1 min-w-0 sm:w-56 text-xs text-[#0A1628] placeholder:text-slate-400 focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -267,7 +267,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
             <article className="lg:col-span-8 group flex flex-col justify-between">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0">
                     <span className="font-bold uppercase tracking-wider text-[#1D4ED8]">
                       {t.sections.breakingKicker}
                     </span>
@@ -314,7 +314,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                 </p>
               </div>
 
-              <div className="pt-4 flex items-center gap-6">
+              <div className="pt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
                 <button
                   type="button"
                   onClick={() => onSelectArticle(leadStory)}
@@ -327,10 +327,10 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                   href={leadStory.sourceUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#1D4ED8]"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-[#1D4ED8] min-w-0 break-all"
                 >
                   <span>{leadStory.sourceDomain}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  <ArrowUpRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </a>
               </div>
             </article>
@@ -374,7 +374,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
             <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
               {t.sections.topHeadlines}
             </h2>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-3">
               {onOpenNewsSearch && (
                 <button
                   type="button"
@@ -476,7 +476,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
 
       {/* 5. FEATURED EDUCATIONAL VIDEOS */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
             {t.sections.featuredVideos}
           </h2>
@@ -614,7 +614,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectVideo(doc)}
-                    className="relative sm:w-52 shrink-0 rounded-lg overflow-hidden"
+                    className="relative w-full sm:w-52 shrink-0 rounded-lg overflow-hidden"
                   >
                     <SmartImage
                       src={doc.thumbnailUrl}
@@ -655,11 +655,11 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
 
       {/* 7. SCIENCE AND TECHNOLOGY DISCOVERIES */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
           <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
             {t.sections.scienceTech}
           </h2>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4">
             <button
               type="button"
               onClick={() => onSelectCategory('science')}
@@ -728,7 +728,7 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
       {/* 8. RECOMMENDED ARTICLES */}
       {fallbackRecommended.length > 0 && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
               {t.sections.recommendedArticles}
             </h2>

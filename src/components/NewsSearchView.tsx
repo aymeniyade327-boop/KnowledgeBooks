@@ -119,20 +119,20 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
 
           {/* Dedicated All-News Search Input */}
           <form onSubmit={handleFormSubmit} className="space-y-3" role="search" aria-label={t.newsSearch.title}>
-            <div className="flex items-center bg-white text-[#0A1628] rounded-xl border border-slate-200 shadow-lg focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-blue-400/40 px-4 py-2 gap-3">
-              <Search className="w-5 h-5 text-slate-400 shrink-0" aria-hidden="true" />
+            <div className="flex items-center min-w-0 bg-white text-[#0A1628] rounded-xl border border-slate-200 shadow-lg focus-within:border-[#2563EB] focus-within:ring-2 focus-within:ring-blue-400/40 px-3 sm:px-4 py-1.5 sm:py-2 gap-2 sm:gap-3">
+              <Search className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400 shrink-0" aria-hidden="true" />
               <input
                 type="search"
                 value={draftQuery}
                 onChange={(e) => setDraftQuery(e.target.value)}
                 placeholder={t.newsSearch.placeholder}
-                className="flex-1 bg-transparent py-2 text-base text-[#0A1628] placeholder:text-slate-400 focus:outline-none min-w-0"
+                className="flex-1 bg-transparent py-2 text-sm sm:text-base text-[#0A1628] placeholder:text-slate-400 focus:outline-none min-w-0"
               />
               {draftQuery.length > 0 && (
                 <button
                   type="button"
                   onClick={handleClear}
-                  className="p-1.5 rounded-md text-slate-400 hover:text-[#0A1628] hover:bg-slate-100 transition-colors"
+                  className="p-1.5 rounded-md text-slate-400 hover:text-[#0A1628] hover:bg-slate-100 transition-colors shrink-0"
                   aria-label={t.newsSearch.clear}
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
@@ -140,7 +140,7 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
               )}
               <button
                 type="submit"
-                className="px-5 py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-blue-600 text-white text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
+                className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-blue-600 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors"
               >
                 {t.newsSearch.searchBtn}
               </button>
@@ -177,14 +177,14 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </div>
 
             {/* Language Scope */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <Globe2 className="w-3.5 h-3.5 text-[#1D4ED8]" aria-hidden="true" />
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 max-w-full min-w-0">
+              <Globe2 className="w-3.5 h-3.5 text-[#1D4ED8] shrink-0" aria-hidden="true" />
               <span className="sr-only">{t.newsSearch.langScopeLabel}</span>
               <select
                 value={langScope}
                 onChange={(e) => onLangScopeChange(e.target.value as NewsSearchLangScope)}
                 aria-label={t.newsSearch.langScopeLabel}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
+                className="max-w-full min-w-0 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
               >
                 <option value="all">{t.newsSearch.langScopes.all}</option>
                 <option value="en">{t.newsSearch.langScopes.en}</option>
@@ -194,13 +194,13 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </label>
 
             {/* Category */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="font-medium">{t.newsSearch.categoryLabel}:</span>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 max-w-full min-w-0">
+              <span className="font-medium shrink-0">{t.newsSearch.categoryLabel}:</span>
               <select
                 value={category}
                 onChange={(e) => onCategoryChange(e.target.value)}
                 aria-label={t.newsSearch.categoryLabel}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
+                className="max-w-full min-w-0 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
               >
                 <option value="all">{t.newsSearch.allCategories}</option>
                 {categories.map((cat) => (
@@ -212,13 +212,13 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </label>
 
             {/* News Source */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="font-medium">{t.newsSearch.sourceLabel}:</span>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 max-w-full min-w-0">
+              <span className="font-medium shrink-0">{t.newsSearch.sourceLabel}:</span>
               <select
                 value={sourceFilter}
                 onChange={(e) => onSourceChange(e.target.value as NewsSearchSourceFilter)}
                 aria-label={t.newsSearch.sourceLabel}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
+                className="max-w-full min-w-0 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
               >
                 <option value="all">{t.newsSearch.sources.all}</option>
                 <option value="press">{t.newsSearch.sources.press}</option>
@@ -228,13 +228,13 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </label>
 
             {/* Verification */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="font-medium">{t.newsSearch.verificationLabel}:</span>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 max-w-full min-w-0">
+              <span className="font-medium shrink-0">{t.newsSearch.verificationLabel}:</span>
               <select
                 value={verification}
                 onChange={(e) => onVerificationChange(e.target.value as 'all' | VerificationStatus)}
                 aria-label={t.newsSearch.verificationLabel}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
+                className="max-w-full min-w-0 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
               >
                 <option value="all">{t.newsSearch.verifications.all}</option>
                 <option value="verified">{t.newsSearch.verifications.verified}</option>
@@ -243,13 +243,13 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </label>
 
             {/* Sort */}
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="font-medium">{t.newsSearch.sortLabel}:</span>
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600 max-w-full min-w-0">
+              <span className="font-medium shrink-0">{t.newsSearch.sortLabel}:</span>
               <select
                 value={sort}
                 onChange={(e) => onSortChange(e.target.value as SortOrder)}
                 aria-label={t.newsSearch.sortLabel}
-                className="bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
+                className="max-w-full min-w-0 bg-white border border-slate-200 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#0A1628] focus:outline-none focus:border-[#1D4ED8]"
               >
                 <option value="relevance">{t.newsSearch.sorts.relevance}</option>
                 <option value="newest">{t.newsSearch.sorts.newest}</option>
@@ -364,12 +364,12 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
             </div>
 
             {totalPages > 1 && (
-              <div className="pt-6 border-t border-slate-200 flex items-center justify-between gap-4">
+              <div className="pt-6 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 sm:gap-4">
                 <button
                   type="button"
                   disabled={page <= 1}
                   onClick={() => onPageChange(page - 1)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-[#0A1628] hover:border-[#1D4ED8] disabled:opacity-40 disabled:pointer-events-none transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-[#0A1628] hover:border-[#1D4ED8] disabled:opacity-40 disabled:pointer-events-none transition-colors"
                 >
                   <PrevIcon className="w-4 h-4" aria-hidden="true" />
                   <span>{t.searchEngine.paginationPrev}</span>

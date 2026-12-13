@@ -36,7 +36,7 @@ export const ArticleReader: React.FC<ArticleReaderProps> = ({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0A1628] mb-8 py-2 px-3 -mx-3 rounded-lg hover:bg-slate-100 transition-colors"
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-[#0A1628] mb-6 sm:mb-8 min-h-[44px] py-2 px-3 -mx-1 sm:-mx-3 rounded-lg hover:bg-slate-100 transition-colors"
       >
         <BackIcon className="w-4 h-4" aria-hidden="true" />
         <span>{t.reader.backToFeed}</span>
@@ -59,7 +59,7 @@ export const ArticleReader: React.FC<ArticleReaderProps> = ({
             {article.title}
           </h1>
 
-          <div className="py-3 border-y border-slate-200 flex flex-wrap items-center justify-between gap-4">
+          <div className="py-3 border-y border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <VerificationBadge status={article.verificationStatus} t={t} />
             <a
               href={article.sourceUrl}

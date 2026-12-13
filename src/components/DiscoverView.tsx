@@ -96,6 +96,19 @@ const TRUSTED_SOURCES: Array<{
   },
   {
     name: {
+      en: 'University of Oxford (ORA)',
+      fr: 'Université d’Oxford (ORA)',
+      ar: 'جامعة أكسفورد (أرشيف الأبحاث ORA)',
+    },
+    domain: 'ora.ox.ac.uk',
+    focus: {
+      en: 'Peer-Reviewed Research, Books & Doctoral Theses',
+      fr: 'Recherches évaluées par les pairs, livres et thèses',
+      ar: 'الأبحاث المحكّمة والكتب والأطروحات الجامعية',
+    },
+  },
+  {
+    name: {
       en: 'The Conversation',
       fr: 'The Conversation',
       ar: 'ذا كونفرسيشن الأكاديمية',
@@ -181,7 +194,7 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
           <img
             src="/src/assets/images/editorial_world_atlas_1796983918936.jpg"
             alt={t.discover.title}
-            className="w-full h-full object-cover min-h-[260px]"
+            className="w-full h-full object-cover min-h-[200px] sm:min-h-[260px]"
           />
         </div>
       </section>
@@ -287,25 +300,25 @@ export const DiscoverView: React.FC<DiscoverViewProps> = ({
         <h2 className="font-editorial text-2xl font-bold text-[#0A1628]">
           {t.nav.sections}
         </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {categories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => onSelectCategory(cat.slug)}
-              className="group p-4 text-start rounded-xl border border-slate-200 bg-white hover:border-[#1D4ED8] hover:bg-slate-50 transition-colors flex items-center justify-between"
+              className="group p-4 text-start rounded-xl border border-slate-200 bg-white hover:border-[#1D4ED8] hover:bg-slate-50 transition-colors flex items-center justify-between gap-2 min-w-0"
             >
-              <span className="font-semibold text-sm text-[#0A1628] group-hover:text-[#1D4ED8]">
+              <span className="font-semibold text-sm text-[#0A1628] group-hover:text-[#1D4ED8] truncate">
                 {cat.labels[lang] || cat.labels.en}
               </span>
-              <ArrowIcon className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8]" aria-hidden="true" />
+              <ArrowIcon className="w-4 h-4 text-slate-400 group-hover:text-[#1D4ED8] shrink-0" aria-hidden="true" />
             </button>
           ))}
         </div>
       </section>
 
       {/* Trusted Source Directory */}
-      <section className="bg-[#0A1628] text-white rounded-2xl p-8 md:p-10 space-y-6">
+      <section className="bg-[#0A1628] text-white rounded-2xl p-5 sm:p-8 md:p-10 space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-6">
           <div className="space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-xs font-semibold text-blue-300">
