@@ -13,12 +13,16 @@ export type SearchCategory =
   | 'books';
 
 export type SearchSourceKind =
-  | 'wikipedia'
   | 'google'
+  | 'googlebooks'
   | 'news'
   | 'facebook'
   | 'openalex'
+  | 'crossref'
   | 'openlibrary'
+  | 'stackexchange'
+  | 'github'
+  | 'nominatim'
   | 'wikimedia'
   | 'youtube';
 
@@ -82,13 +86,9 @@ export interface NewsFeedResponse {
   sourcesSucceeded: number;
   errorMessage?: string;
   facebookStatus?: FacebookFeedStatus;
-  wikipediaStatus?: {
-    status: 'ok' | 'unavailable';
-    count: number;
-  };
 }
 
-export type NewsSearchSourceFilter = 'all' | 'press' | 'google_news' | 'wikipedia' | 'facebook';
+export type NewsSearchSourceFilter = 'all' | 'press' | 'google_news' | 'facebook';
 export type NewsSearchLangScope = 'all' | Language;
 
 export interface NewsSearchResponse {
@@ -143,7 +143,8 @@ export interface KnowledgePanelData {
   subtitle?: string;
   summary: string;
   imageUrl: string | null;
-  wikipediaUrl: string;
+  sourceUrl: string;
+  sourceLabel: string;
   language: Language;
   facts: KnowledgePanelFact[];
   relatedArticles: Array<{
@@ -162,19 +163,26 @@ export interface KnowledgePanelData {
 }
 
 export interface SearchSourcesStatus {
-  wikipedia: 'ok' | 'unavailable';
   google: 'ok' | 'unconfigured' | 'error';
   googleMessage?: string;
+  googlebooks?: 'ok' | 'unavailable';
   news: 'ok' | 'unavailable';
   facebook: 'ok' | 'unconfigured' | 'error';
   facebookMessage?: string;
   openalex: 'ok' | 'unavailable';
+  crossref?: 'ok' | 'unavailable';
   openlibrary: 'ok' | 'unavailable';
+  stackexchange?: 'ok' | 'unavailable';
+  github?: 'ok' | 'unavailable';
+  nominatim?: 'ok' | 'unavailable';
+  wikimedia?: 'ok' | 'unavailable';
   videos: 'ok' | 'unavailable';
 }
 
 export interface SearchResponse {
   query: string;
+  understoodQuery?: string;
+  isLongQuestion?: boolean;
   category: SearchCategory;
   lang: Language;
   page: number;

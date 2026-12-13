@@ -10,11 +10,10 @@ import type {
 } from '../src/types.ts';
 import {
   fetchFacebookPageNews,
-  fetchWikipediaNews,
   getNewsArticles,
   isIsraeliNewsItem,
 } from './feeds.ts';
-import { fetchGoogleNewsRssSearch, fetchWikinewsSearch } from './search.ts';
+import { fetchGoogleNewsRssSearch } from './search.ts';
 
 const TRUSTED_PRESS_DOMAINS = [
   'bbc.com',
@@ -85,10 +84,9 @@ export async function runAllNewsSearch(params: {
   const targetLangs: Language[] = langScope === 'all' ? ['en', 'fr', 'ar'] : [langScope];
   const fetchPress = sourceFilter === 'all' || sourceFilter === 'press';
   const fetchGoogleNews = (sourceFilter === 'all' || sourceFilter === 'google_news') && q.length > 0;
-  const fetchWiki = sourceFilter === 'all' || sourceFilter === 'wikipedia';
   const fetchFb = sourceFilter === 'all' || sourceFilter === 'facebook';
 
-  const [newsFeedsPerLang, googleNewsPerLang, wikiNewsPerLang, wikinewsSearchPerLang, fbPerLang] =
+  const [newsFeedsPerLang, googleNewsPerLang, fbPerLang] =
     await Promise.all([
       fetchPress
         ? Promise.all(targetLangs.map((l) => getNewsArticles({ lang: l, category, query: q })))
@@ -98,17 +96,6 @@ export async function runAllNewsSearch(params: {
             targetLangs.map(async (l) => ({
               lang: l,
               items: await fetchGoogleNewsRssSearch(q, l),
-            }))
-          )
-        : Promise.resolve([]),
-      fetchWiki
-        ? Promise.all(targetLangs.map((l) => fetchWikipediaNews(l, q)))
-        : Promise.resolve([]),
-      fetchWiki && q.length > 0
-        ? Promise.all(
-            targetLangs.map(async (l) => ({
-              lang: l,
-              items: await fetchWikinewsSearch(q, l),
             }))
           )
         : Promise.resolve([]),
@@ -125,7 +112,7 @@ export async function runAllNewsSearch(params: {
   for (const feedRes of newsFeedsPerLang) {
     if (feedRes.sourcesSucceeded > 0) anySuccess = true;
     for (const art of feedRes.articles) {
-      if (art.sourceDomain === 'facebook.com' || art.sourceDomain.endsWith('wikipedia.org')) {
+      if (art.sourceDomain === 'facebook.com') {
         continue;
       }
       sourcesChecked.add(art.sourceName);
@@ -172,39 +159,6 @@ export async function runAllNewsSearch(params: {
     }
   }
 
-  for (const wRes of wikiNewsPerLang) {
-    if (wRes.status === 'ok') anySuccess = true;
-    for (const art of wRes.articles) {
-      sourcesChecked.add(art.sourceName);
-      combined.push(art);
-    }
-  }
-
-  for (const wnBlock of wikinewsSearchPerLang) {
-    if (wnBlock.items.length > 0) anySuccess = true;
-    for (const item of wnBlock.items) {
-      sourcesChecked.add(item.sourceName);
-      combined.push({
-        id: item.id,
-        title: item.title,
-        summary: item.description,
-        category: 'world',
-        language: wnBlock.lang,
-        sourceName: item.sourceName,
-        sourceDomain: item.domain,
-        sourceUrl: item.url,
-        imageUrl: item.imageUrl,
-        publishedAt: item.publishedAt || new Date().toISOString(),
-        verificationStatus: 'verified',
-        verificationReason:
-          wnBlock.lang === 'fr'
-            ? 'Publié sur Wikinews sous révision éditoriale.'
-            : wnBlock.lang === 'ar'
-              ? 'منشور في ويكي الأخبار وفق المراجعة التحريرية.'
-              : 'Published on Wikinews under editorial review.',
-      });
-    }
-  }
 
   for (const fbRes of fbPerLang) {
     if (!fbStatus) {
@@ -249,37 +203,11 @@ export async function runAllNewsSearch(params: {
     return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
   });
 
-  // When browsing All News Sources without an explicit newest-only filter, surface Wikipedia News on page 1 alongside press
-  let ordered = filtered;
-  if (sourceFilter === 'all' && !q && sort === 'relevance') {
-    const wikiItems = filtered.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
-    const otherItems = filtered.filter((a) => !a.sourceDomain.endsWith('wikipedia.org'));
-    if (wikiItems.length > 0 && otherItems.length > 0) {
-      const promoted = wikiItems.slice(0, 3);
-      const restWiki = wikiItems.slice(3);
-      const merged: NewsArticle[] = [];
-      const slots = new Set([2, 6, 10]);
-      let oi = 0;
-      let wi = 0;
-      while (oi < otherItems.length || wi < promoted.length) {
-        if (wi < promoted.length && (slots.has(merged.length) || oi >= otherItems.length)) {
-          merged.push(promoted[wi++]);
-        } else if (oi < otherItems.length) {
-          merged.push(otherItems[oi++]);
-        }
-      }
-      if (restWiki.length > 0) {
-        merged.push(...restWiki);
-      }
-      ordered = merged;
-    }
-  }
-
-  const totalResults = ordered.length;
+  const totalResults = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalResults / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
   const startIdx = (safePage - 1) * pageSize;
-  const pagedArticles = ordered.slice(startIdx, startIdx + pageSize);
+  const pagedArticles = filtered.slice(startIdx, startIdx + pageSize);
 
   return {
     query: q,

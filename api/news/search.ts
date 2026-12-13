@@ -25,7 +25,7 @@ function parseUiLang(val: string | null): Language | undefined {
 }
 
 function parseNewsSource(val: string | null): NewsSearchSourceFilter {
-  if (val === 'press' || val === 'google_news' || val === 'wikipedia' || val === 'facebook') {
+  if (val === 'press' || val === 'google_news' || val === 'facebook') {
     return val;
   }
   return 'all';

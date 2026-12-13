@@ -223,7 +223,6 @@ export const NewsSearchView: React.FC<NewsSearchViewProps> = ({
                 <option value="all">{t.newsSearch.sources.all}</option>
                 <option value="press">{t.newsSearch.sources.press}</option>
                 <option value="google_news">{t.newsSearch.sources.google_news}</option>
-                <option value="wikipedia">{t.newsSearch.sources.wikipedia}</option>
                 <option value="facebook">{t.newsSearch.sources.facebook}</option>
               </select>
             </label>

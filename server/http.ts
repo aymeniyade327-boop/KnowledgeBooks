@@ -144,12 +144,16 @@ export function parseSearchCategory(val: unknown): SearchCategory {
 }
 
 const VALID_SOURCES = new Set<SearchSourceKind>([
-  'wikipedia',
   'google',
+  'googlebooks',
   'news',
   'facebook',
   'openalex',
+  'crossref',
   'openlibrary',
+  'stackexchange',
+  'github',
+  'nominatim',
   'wikimedia',
   'youtube',
 ]);

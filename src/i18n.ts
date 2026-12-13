@@ -50,12 +50,16 @@ export interface TranslationDictionary {
       newest: string;
       sourceLabel: string;
       allSources: string;
-      wikipedia: string;
       google: string;
+      googleBooksSource: string;
       newsSource: string;
       facebookSource: string;
       sciencePapers: string;
+      crossrefSource: string;
       booksSource: string;
+      stackexchangeSource: string;
+      githubSource: string;
+      nominatimSource: string;
       videosSource: string;
       imagesSource: string;
       verifiedOnly: string;
@@ -65,6 +69,9 @@ export interface TranslationDictionary {
     noResultsDesc: string;
     googleUnconfiguredNotice: string;
     facebookUnconfiguredNotice: string;
+    understoodQueryLabel: string;
+    fallbackNoticePrefix: string;
+    fallbackNoticeSuffix: string;
     searchingStatus: string;
     paginationPrev: string;
     paginationNext: string;
@@ -75,9 +82,13 @@ export interface TranslationDictionary {
     watchVideo: string;
     openSource: string;
     sourceShortNames: {
-      wikipedia: string;
       openalex: string;
+      crossref: string;
       openlibrary: string;
+      googlebooks: string;
+      stackexchange: string;
+      github: string;
+      nominatim: string;
       google: string;
       facebook: string;
     };
@@ -92,7 +103,7 @@ export interface TranslationDictionary {
     heading: string;
     overview: string;
     importantFacts: string;
-    readWikipedia: string;
+    openSource: string;
     relatedArticles: string;
     relatedVideos: string;
     authorizedImages: string;
@@ -145,7 +156,6 @@ export interface TranslationDictionary {
       all: string;
       press: string;
       google_news: string;
-      wikipedia: string;
       facebook: string;
     };
     verificationLabel: string;
@@ -177,10 +187,6 @@ export interface TranslationDictionary {
   sections: {
     breakingKicker: string;
     topHeadlines: string;
-    wikipediaNews: string;
-    wikipediaNewsSubtitle: string;
-    wikipediaFilterAll: string;
-    wikipediaFilterOnly: string;
     latestNews: string;
     trendingStories: string;
     featuredVideos: string;
@@ -306,12 +312,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       heroTitle: 'Discover the world. Understand everything.',
       heroSubtitle:
         'Search verified encyclopedia entries, international journalism, peer-reviewed research, books, imagery, and educational cinema in one unified index.',
-      placeholder: 'Search topics, science, world news, books, videos...',
+      placeholder: 'Search people, places, science, coding, history, books — or ask a full question...',
       searchBtn: 'Search',
       clear: 'Clear',
       recentSearches: 'Recent searches',
       clearHistory: 'Clear history',
-      suggestions: 'Wikipedia suggestions',
+      suggestions: 'Search suggestions',
       quickTopicsLabel: 'Explore topics:',
       quickTopics: ['James Webb Space Telescope', 'Quantum Computing', 'Climate Change', 'Renewable Energy', 'Ibn Khaldun'],
       categories: {
@@ -331,12 +337,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'Newest',
         sourceLabel: 'Source',
         allSources: 'All Sources',
-        wikipedia: 'Wikipedia',
         google: 'Google',
+        googleBooksSource: 'Google Books',
         newsSource: 'International News',
         facebookSource: 'Facebook Pages',
         sciencePapers: 'Science Papers (OpenAlex)',
+        crossrefSource: 'Academic Research (Crossref)',
         booksSource: 'Books (Open Library)',
+        stackexchangeSource: 'Programming Q&A (Stack Overflow)',
+        githubSource: 'Open Source Code (GitHub)',
+        nominatimSource: 'Places & Maps (OpenStreetMap)',
         videosSource: 'Videos (YouTube)',
         imagesSource: 'Images (Wikimedia)',
         verifiedOnly: 'Verified sources only',
@@ -346,9 +356,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsDesc:
         'Try broadening your search terms, switching to All categories, or changing language edition.',
       googleUnconfiguredNotice:
-        'Google Programmable Search is not configured on this server. Displaying live results from Wikipedia, OpenAlex, Open Library, Wikimedia Commons, International News, and YouTube.',
+        'Google Programmable Search API is not configured on this server. Displaying live verified results from OpenAlex, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, International News, and YouTube.',
       facebookUnconfiguredNotice:
         'Facebook Page news feed is not configured on this server (requires FACEBOOK_ACCESS_TOKEN in server Secrets).',
+      understoodQueryLabel: 'Smart query focus',
+      fallbackNoticePrefix: 'Some sources could not be reached right now (',
+      fallbackNoticeSuffix: '); showing live results from available global indexes.',
       searchingStatus: 'Searching global knowledge indexes...',
       paginationPrev: 'Previous',
       paginationNext: 'Next',
@@ -359,9 +372,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'Watch Video',
       openSource: 'Open Source',
       sourceShortNames: {
-        wikipedia: 'Wikipedia',
         openalex: 'OpenAlex',
+        crossref: 'Crossref',
         openlibrary: 'Open Library',
+        googlebooks: 'Google Books',
+        stackexchange: 'Stack Overflow',
+        github: 'GitHub',
+        nominatim: 'OpenStreetMap',
         google: 'Google Search',
         facebook: 'Facebook',
       },
@@ -376,7 +393,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       heading: 'Knowledge Panel',
       overview: 'Overview',
       importantFacts: 'Key Facts',
-      readWikipedia: 'Read full entry on Wikipedia',
+      openSource: 'Open primary source',
       relatedArticles: 'Related Articles',
       relatedVideos: 'Related Educational Videos',
       authorizedImages: 'Authorized Media',
@@ -411,7 +428,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       navLabel: 'News Search',
       title: 'All-News Search Engine',
       subtitle:
-        'Search across all global news — international press feeds, Google News, Wikipedia News, and Wikinews in English, French, and Arabic.',
+        'Search across all global news — international press feeds and Google News in English, French, and Arabic.',
       placeholder: 'Search any news topic, country, economy, sport, science, or breaking event...',
       searchBtn: 'Search News',
       clear: 'Clear',
@@ -431,7 +448,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         all: 'All News Sources',
         press: 'International Press (RSS)',
         google_news: 'Google News',
-        wikipedia: 'Wikipedia & Wikinews',
         facebook: 'Facebook Pages',
       },
       verificationLabel: 'Verification',
@@ -466,10 +482,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     sections: {
       breakingKicker: 'Breaking & Lead Dispatch',
       topHeadlines: 'Top International Headlines',
-      wikipediaNews: 'Wikipedia · In the News',
-      wikipediaNewsSubtitle: 'Live encyclopedic current-events dispatches curated from Wikipedia.',
-      wikipediaFilterAll: 'All News Sources',
-      wikipediaFilterOnly: 'Wikipedia News Only',
       latestNews: 'Latest News',
       trendingStories: 'Trending Stories',
       featuredVideos: 'Featured Educational Videos',
@@ -533,7 +545,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'Discover the world. Understand everything. Global knowledge search & multilingual journalism with direct publisher attribution.',
-      editorialPolicy: 'Wikipedia · OpenAlex · Open Library · International Press · EN / FR / AR',
+      editorialPolicy: 'Google Search · OpenAlex · Open Library · International Press · EN / FR / AR',
       copyright: 'KnowledgeBooks Global Search & Media Platform',
     },
     auth: {
@@ -595,13 +607,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     searchEngine: {
       heroTitle: 'Découvrir le monde. Tout comprendre.',
       heroSubtitle:
-        'Interrogez Wikipédia, la presse internationale, la recherche scientifique, les livres, les images et les documentaires éducatifs dans un moteur unifié.',
-      placeholder: 'Rechercher sujets, sciences, actualités, livres, vidéos...',
+        'Interrogez le web mondial, la presse internationale, la recherche scientifique, les livres, les images et les documentaires éducatifs dans un moteur unifié.',
+      placeholder: 'Rechercher personnes, lieux, sciences, code, histoire, livres — ou poser une question...',
       searchBtn: 'Rechercher',
       clear: 'Effacer',
       recentSearches: 'Recherches récentes',
       clearHistory: 'Effacer l’historique',
-      suggestions: 'Suggestions Wikipédia',
+      suggestions: 'Suggestions de recherche',
       quickTopicsLabel: 'Sujets à explorer :',
       quickTopics: ['Télescope James-Webb', 'Informatique quantique', 'Changement climatique', 'Énergie renouvelable', 'Ibn Khaldoun'],
       categories: {
@@ -621,12 +633,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'Plus récents',
         sourceLabel: 'Source',
         allSources: 'Toutes les sources',
-        wikipedia: 'Wikipédia',
         google: 'Google',
+        googleBooksSource: 'Google Livres',
         newsSource: 'Presse internationale',
         facebookSource: 'Pages Facebook',
         sciencePapers: 'Articles scientifiques (OpenAlex)',
+        crossrefSource: 'Publications académiques (Crossref)',
         booksSource: 'Livres (Open Library)',
+        stackexchangeSource: 'Programmation (Stack Overflow)',
+        githubSource: 'Code Open Source (GitHub)',
+        nominatimSource: 'Lieux & Cartes (OpenStreetMap)',
         videosSource: 'Vidéos (YouTube)',
         imagesSource: 'Images (Wikimedia)',
         verifiedOnly: 'Sources vérifiées uniquement',
@@ -636,9 +652,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsDesc:
         'Essayez d’élargir vos mots-clés, de sélectionner Tout ou de changer de langue.',
       googleUnconfiguredNotice:
-        'Google Programmable Search n’est pas configuré sur ce serveur. Affichage des résultats en direct de Wikipédia, OpenAlex, Open Library, Wikimedia Commons, Presse internationale et YouTube.',
+        'Google Programmable Search n’est pas configuré sur ce serveur. Affichage des résultats en direct depuis OpenAlex, Crossref, Open Library, Stack Overflow, GitHub, OpenStreetMap, Presse internationale et YouTube.',
       facebookUnconfiguredNotice:
         'Le flux d’actualités des Pages Facebook n’est pas configuré sur ce serveur (requiert FACEBOOK_ACCESS_TOKEN dans les Secrets).',
+      understoodQueryLabel: 'Mots-clés analysés',
+      fallbackNoticePrefix: 'Certaines sources sont momentanément inaccessibles (',
+      fallbackNoticeSuffix: ') ; affichage des résultats en direct depuis les autres index mondiaux disponibles.',
       searchingStatus: 'Recherche dans les index mondiaux...',
       paginationPrev: 'Précédent',
       paginationNext: 'Suivant',
@@ -649,9 +668,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'Regarder',
       openSource: 'Ouvrir la source',
       sourceShortNames: {
-        wikipedia: 'Wikipédia',
         openalex: 'OpenAlex',
+        crossref: 'Crossref',
         openlibrary: 'Open Library',
+        googlebooks: 'Google Livres',
+        stackexchange: 'Stack Overflow',
+        github: 'GitHub',
+        nominatim: 'OpenStreetMap',
         google: 'Recherche Google',
         facebook: 'Facebook',
       },
@@ -666,7 +689,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       heading: 'Panneau de connaissances',
       overview: 'Aperçu',
       importantFacts: 'Faits clés',
-      readWikipedia: 'Lire l’article complet sur Wikipédia',
+      openSource: 'Ouvrir la source principale',
       relatedArticles: 'Articles associés',
       relatedVideos: 'Vidéos éducatives associées',
       authorizedImages: 'Médias autorisés',
@@ -701,7 +724,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       navLabel: 'Moteur d’actualités',
       title: 'Moteur de recherche sur toute l’actualité',
       subtitle:
-        'Recherchez dans toute l’actualité mondiale — presse internationale, Google Actualités, Wikipédia Actualités et Wikinews en anglais, français et arabe.',
+        'Recherchez dans toute l’actualité mondiale — presse internationale et Google Actualités en anglais, français et arabe.',
       placeholder: 'Rechercher un sujet d’actualité, pays, économie, sport, sciences...',
       searchBtn: 'Rechercher',
       clear: 'Effacer',
@@ -721,7 +744,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         all: 'Toutes les sources',
         press: 'Presse internationale (RSS)',
         google_news: 'Google Actualités',
-        wikipedia: 'Wikipédia & Wikinews',
         facebook: 'Pages Facebook',
       },
       verificationLabel: 'Vérification',
@@ -756,10 +778,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     sections: {
       breakingKicker: 'À la une & Dernière heure',
       topHeadlines: 'Grands titres internationaux',
-      wikipediaNews: 'Wikipédia · Actualités',
-      wikipediaNewsSubtitle: 'Dépêches d’actualité encyclopédiques en direct depuis Wikipédia.',
-      wikipediaFilterAll: 'Toutes les sources',
-      wikipediaFilterOnly: 'Actualités Wikipédia uniquement',
       latestNews: 'Dernières actualités',
       trendingStories: 'Tendances',
       featuredVideos: 'Vidéos éducatives à la une',
@@ -823,7 +841,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'Découvrir le monde. Tout comprendre. Moteur de recherche mondial et agrégation multilingue.',
-      editorialPolicy: 'Wikipédia · OpenAlex · Open Library · Presse internationale · EN / FR / AR',
+      editorialPolicy: 'Google Search · OpenAlex · Open Library · Presse internationale · EN / FR / AR',
       copyright: 'Plateforme mondiale KnowledgeBooks',
     },
     auth: {
@@ -885,13 +903,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     searchEngine: {
       heroTitle: 'اكتشف العالم. افهم كل شيء.',
       heroSubtitle:
-        'محرك بحث معرفي عالمي يجمع مقالات ويكيبيديا، الصحافة الدولية، الأبحاث العلمية المحكمة، الكتب، الصور، والفيديوهات التعليمية في مكان واحد.',
-      placeholder: 'ابحث عن أي موضوع، علوم، أخبار العالم، كتب، فيديو...',
+        'محرك بحث معرفي عالمي يجمع نتائج الويب والصحافة الدولية والأبحاث العلمية المحكمة والكتب والصور والفيديوهات التعليمية في مكان واحد.',
+      placeholder: 'ابحث عن الأشخاص، الأماكن، العلوم، التاريخ، البرمجة، الكتب — أو اطرح سؤالاً كاملاً...',
       searchBtn: 'بحث',
       clear: 'مسح',
       recentSearches: 'عمليات البحث الأخيرة',
       clearHistory: 'مسح السجل',
-      suggestions: 'اقتراحات ويكيبيديا',
+      suggestions: 'اقتراحات البحث',
       quickTopicsLabel: 'مواضيع مقترحة:',
       quickTopics: ['تلسكوب جيمس ويب', 'الحوسبة الكمومية', 'التغير المناخي', 'ابن خلدون', 'الطاقة المتجددة'],
       categories: {
@@ -911,12 +929,16 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         newest: 'الأحدث',
         sourceLabel: 'المصدر',
         allSources: 'جميع المصادر',
-        wikipedia: 'ويكيبيديا',
         google: 'جوجل',
+        googleBooksSource: 'كتب جوجل',
         newsSource: 'الأخبار الدولية',
         facebookSource: 'صفحات فيسبوك',
         sciencePapers: 'أوراق علمية (OpenAlex)',
+        crossrefSource: 'أبحاث أكاديمية (Crossref)',
         booksSource: 'الكتب (Open Library)',
+        stackexchangeSource: 'أسئلة البرمجة (Stack Overflow)',
+        githubSource: 'مشاريع البرمجة (GitHub)',
+        nominatimSource: 'الأماكن والخرائط (OpenStreetMap)',
         videosSource: 'الفيديو (YouTube)',
         imagesSource: 'الصور (Wikimedia)',
         verifiedOnly: 'المصادر الموثقة فقط',
@@ -926,9 +948,12 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       noResultsDesc:
         'جرّب استخدام كلمات بحث أوسع أو الانتقال إلى فئة الكل أو تغيير لغة البحث.',
       googleUnconfiguredNotice:
-        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من ويكيبيديا وأوبن أليكس والمكتبة المفتوحة وويكيميديا والأخبار الدولية ويوتيوب.',
+        'بحث جوجل المخصص غير مفعّل على الخادم حالياً. يتم عرض نتائج حية من أوبن أليكس وCrossref والمكتبة المفتوحة وStack Overflow وGitHub وOpenStreetMap والأخبار الدولية ويوتيوب.',
       facebookUnconfiguredNotice:
         'خلاصة أخبار صفحات فيسبوك غير مفعّلة على الخادم حالياً (تتطلب إضافة FACEBOOK_ACCESS_TOKEN في إعدادات الأسرار على الخادم).',
+      understoodQueryLabel: 'محور البحث المستخرج',
+      fallbackNoticePrefix: 'تعذّر الوصول مؤقتاً إلى بعض المصادر (',
+      fallbackNoticeSuffix: ')؛ يتم عرض النتائج الحية من المصادر العالمية الأخرى المتاحة.',
       searchingStatus: 'جاري البحث في الفهارس المعرفية العالمية...',
       paginationPrev: 'السابق',
       paginationNext: 'التالي',
@@ -939,9 +964,13 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       watchVideo: 'مشاهدة الفيديو',
       openSource: 'فتح المصدر',
       sourceShortNames: {
-        wikipedia: 'ويكيبيديا',
         openalex: 'أوبن أليكس',
+        crossref: 'Crossref',
         openlibrary: 'المكتبة المفتوحة',
+        googlebooks: 'كتب جوجل',
+        stackexchange: 'Stack Overflow',
+        github: 'GitHub',
+        nominatim: 'OpenStreetMap',
         google: 'بحث جوجل',
         facebook: 'فيسبوك',
       },
@@ -956,7 +985,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       heading: 'لوحة المعرفة',
       overview: 'نبذة مختصرة',
       importantFacts: 'حقائق أساسية',
-      readWikipedia: 'اقرأ المقال كاملاً في ويكيبيديا',
+      openSource: 'فتح المصدر الرئيسي',
       relatedArticles: 'مقالات ذات صلة',
       relatedVideos: 'فيديوهات تعليمية ذات صلة',
       authorizedImages: 'صور مرخصة',
@@ -991,7 +1020,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       navLabel: 'بحث كل الأخبار',
       title: 'محرك البحث الشامل في كل الأخبار',
       subtitle:
-        'ابحث في جميع الأخبار العالمية — وكالات الصحافة الدولية، أخبار جوجل، أخبار ويكيبيديا، وويكي الأخبار بالعربية والفرنسية والإنجليزية.',
+        'ابحث في جميع الأخبار العالمية — وكالات الصحافة الدولية وأخبار جوجل بالعربية والفرنسية والإنجليزية.',
       placeholder: 'ابحث عن أي خبر، دولة، اقتصاد، رياضة، علوم، أو حدث عاجل...',
       searchBtn: 'ابحث في الأخبار',
       clear: 'مسح',
@@ -1011,7 +1040,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
         all: 'جميع مصادر الأخبار',
         press: 'الصحافة الدولية (RSS)',
         google_news: 'أخبار جوجل (Google News)',
-        wikipedia: 'أخبار ويكيبيديا وويكي الأخبار',
         facebook: 'صفحات فيسبوك',
       },
       verificationLabel: 'التحقق',
@@ -1046,10 +1074,6 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     sections: {
       breakingKicker: 'عاجل والتغطية الرئيسية',
       topHeadlines: 'أبرز العناوين الدولية',
-      wikipediaNews: 'ويكيبيديا · في الأخبار',
-      wikipediaNewsSubtitle: 'تحديثات الأحداث الجارية والأخبار الموسوعية الحية مباشرة من ويكيبيديا.',
-      wikipediaFilterAll: 'جميع مصادر الأخبار',
-      wikipediaFilterOnly: 'أخبار ويكيبيديا فقط',
       latestNews: 'أحدث الأخبار',
       trendingStories: 'الأكثر تداولاً',
       featuredVideos: 'فيديوهات تعليمية مختارة',
@@ -1113,7 +1137,7 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     },
     footer: {
       mission: 'اكتشف العالم. افهم كل شيء. محرك بحث معرفي عالمي وإعلام متعدد اللغات يحيل دائماً للمصادر الأصلية.',
-      editorialPolicy: 'ويكيبيديا · أوبن أليكس · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
+      editorialPolicy: 'بحث جوجل · أوبن أليكس · المكتبة المفتوحة · الصحافة الدولية · عربي / فرنسي / إنجليزي',
       copyright: 'منصة KnowledgeBooks العالمية للبحث والمعرفة',
     },
     auth: {

@@ -15,6 +15,10 @@ const LANGUAGE_NAME: Record<Language, string> = {
   ar: 'Arabic',
 };
 
+const AI_CACHE_TTL_MS = 10 * 60 * 1000;
+const MAX_AI_CACHE = 100;
+const aiAnswerCache = new Map<string, { timestamp: number; data: AiAnswerData }>();
+
 export async function generateGroundedAiAnswer(params: {
   query: string;
   lang: Language;
@@ -38,7 +42,7 @@ export async function generateGroundedAiAnswer(params: {
 
   const validSources = params.sources
     .filter((s) => s.title && s.url && Number.isInteger(s.index))
-    .slice(0, 8);
+    .slice(0, 10);
 
   if (validSources.length === 0) {
     return {
@@ -55,6 +59,17 @@ export async function generateGroundedAiAnswer(params: {
     };
   }
 
+  const cleanQuery = params.query.trim();
+  const sourceSig = validSources
+    .slice(0, 5)
+    .map((s) => s.url)
+    .join('|');
+  const cacheKey = `${params.lang}::${cleanQuery.toLowerCase()}::${sourceSig}`;
+  const cached = aiAnswerCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < AI_CACHE_TTL_MS) {
+    return cached.data;
+  }
+
   const ai = new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -64,23 +79,27 @@ export async function generateGroundedAiAnswer(params: {
     },
   });
 
+  const isLongQuestion =
+    cleanQuery.split(/\s+/).filter(Boolean).length >= 5 || /[?؟]$/.test(cleanQuery);
+
   const sourceBlock = validSources
     .map(
       (s) =>
-        `[${s.index}] Title: ${s.title}\nSource: ${s.sourceName}\nExcerpt: ${s.description}`
+        `[${s.index}] Title: ${s.title}\nSource: ${s.sourceName}\nURL: ${s.url}\nExcerpt: ${s.description}`
     )
     .join('\n\n');
 
-  const prompt = `User Query: "${params.query}"
+  const prompt = `User Query: "${cleanQuery}"
 Response Language: ${LANGUAGE_NAME[params.lang]}
+Query Type: ${isLongQuestion ? 'Long / Multi-part Natural Language Question' : 'General Topic Search'}
 
 Retrieved Sources:
 ${sourceBlock}
 
 Instructions:
-1. Extract 3 to 5 concise factual statements ("sourcedFacts") that are DIRECTLY supported by the retrieved sources above. Every statement MUST list the matching source number(s) in "citationIndices".
-2. Write a short 2-3 sentence "aiExplanation" synthesizing the topic clearly in ${LANGUAGE_NAME[params.lang]} for the reader.
-3. NEVER invent sources, URLs, statistics, or citation numbers outside [1..${validSources.length}]. If the sources are sparse, only state what is actually present.`;
+1. Extract ${isLongQuestion ? '4 to 6' : '3 to 5'} concise factual statements ("sourcedFacts") that are DIRECTLY supported by the retrieved sources above. Every statement MUST list the matching source number(s) in "citationIndices".
+2. Write a clear ${isLongQuestion ? '3-5 sentence' : '2-3 sentence'} "aiExplanation" in ${LANGUAGE_NAME[params.lang]} that directly answers the user's question/topic using ONLY facts present in the retrieved sources.
+3. NEVER invent sources, URLs, dates, statistics, or citation numbers outside [1..${validSources.length}]. If the retrieved sources only partially cover the question, state only what is supported by them.`;
 
   try {
     const response = await Promise.race([
@@ -88,7 +107,9 @@ Instructions:
         model: 'gemini-4-hydrogen',
         contents: prompt,
         config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+          thinkingConfig: {
+            thinkingLevel: isLongQuestion ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW,
+          },
           systemInstruction:
             'You are the KnowledgeBooks research synthesizer. You strictly cite only the numbered retrieved sources provided to you and never fabricate facts or citations.',
           responseMimeType: 'application/json',
@@ -116,7 +137,7 @@ Instructions:
         },
       }),
       new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('AI synthesis timed out')), 8500)
+        setTimeout(() => reject(new Error('AI synthesis timed out')), 9500)
       ),
     ]);
 
@@ -157,12 +178,24 @@ Instructions:
         };
       });
 
-    return {
+    const result: AiAnswerData = {
       status: 'ok',
       sourcedFacts: cleanFacts,
       aiExplanation: (parsed.aiExplanation ?? '').trim(),
       citations,
     };
+
+    if (cleanFacts.length > 0 || result.aiExplanation.length > 0) {
+      if (aiAnswerCache.has(cacheKey)) {
+        aiAnswerCache.delete(cacheKey);
+      } else if (aiAnswerCache.size >= MAX_AI_CACHE) {
+        const oldestKey = aiAnswerCache.keys().next().value;
+        if (oldestKey !== undefined) aiAnswerCache.delete(oldestKey);
+      }
+      aiAnswerCache.set(cacheKey, { timestamp: Date.now(), data: result });
+    }
+
+    return result;
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'AI synthesis failed.';
     return {

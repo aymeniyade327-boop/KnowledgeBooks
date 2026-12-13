@@ -58,7 +58,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
 }) => {
   const [inlineNewsQuery, setInlineNewsQuery] = React.useState('');
   const ArrowIcon = lang === 'ar' ? ArrowLeft : ArrowRight;
-  const wikipediaNewsArticles = articles.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
 
   // Filtered Category or Search View
   if (activeCategory !== 'all' || searchQuery.trim().length > 0) {
@@ -412,32 +411,6 @@ export const HomepageSections: React.FC<HomepageSectionsProps> = ({
         </section>
       )}
 
-      {/* WIKIPEDIA · IN THE NEWS DISPATCHES */}
-      {wikipediaNewsArticles.length > 0 && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-3">
-            <div className="space-y-1">
-              <h2 className="font-editorial text-2xl md:text-3xl font-bold text-[#0A1628]">
-                {t.sections.wikipediaNews}
-              </h2>
-              <p className="text-xs text-slate-600">{t.sections.wikipediaNewsSubtitle}</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {wikipediaNewsArticles.slice(0, 4).map((article) => (
-              <ArticleCard
-                key={article.id}
-                article={article}
-                categories={categories}
-                lang={lang}
-                t={t}
-                onSelect={onSelectArticle}
-                compact
-              />
-            ))}
-          </div>
-        </section>
-      )}
 
       {/* 3. LATEST NEWS WITH IMAGES + 4. TRENDING STORIES */}
       {latestWithImages.length > 0 && (

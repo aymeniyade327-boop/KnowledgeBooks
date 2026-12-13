@@ -82,6 +82,33 @@ function getCategoryIcon(cat: SearchCategory) {
   }
 }
 
+function getPaginationWindow(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: Array<number | 'ellipsis'> = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('ellipsis');
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
+
+function formatPublishedLabel(iso: string, lang: Language): string {
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return '';
+  const locale = lang === 'ar' ? 'ar-EG' : lang === 'fr' ? 'fr-FR' : 'en-US';
+  const dateStr = new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(ts));
+  const rel = formatRelativeTime(iso, lang);
+  return rel ? `${dateStr} (${rel})` : dateStr;
+}
+
 export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
   lang,
   t,
@@ -192,14 +219,18 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
               className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-[#0A1628]"
             >
               <option value="all">{t.searchEngine.filters.allSources}</option>
-              <option value="wikipedia">{t.searchEngine.filters.wikipedia}</option>
               <option value="google">{t.searchEngine.filters.google}</option>
               <option value="news">{t.searchEngine.filters.newsSource}</option>
-              <option value="facebook">{t.searchEngine.filters.facebookSource}</option>
               <option value="openalex">{t.searchEngine.filters.sciencePapers}</option>
+              <option value="crossref">{t.searchEngine.filters.crossrefSource}</option>
+              <option value="googlebooks">{t.searchEngine.filters.googleBooksSource}</option>
               <option value="openlibrary">{t.searchEngine.filters.booksSource}</option>
+              <option value="stackexchange">{t.searchEngine.filters.stackexchangeSource}</option>
+              <option value="github">{t.searchEngine.filters.githubSource}</option>
+              <option value="nominatim">{t.searchEngine.filters.nominatimSource}</option>
               <option value="youtube">{t.searchEngine.filters.videosSource}</option>
               <option value="wikimedia">{t.searchEngine.filters.imagesSource}</option>
+              <option value="facebook">{t.searchEngine.filters.facebookSource}</option>
             </select>
           </div>
 
@@ -215,57 +246,92 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
         </div>
       )}
 
-      {/* Result Metrics & Transparent Google CSE / Facebook Graph Status */}
-      {searchResponse && !loading && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-            <span className="font-mono-tabular font-semibold text-[#0A1628]">
-              {searchResponse.totalResults} {t.searchEngine.resultsCount}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-tabular">
-              {(searchResponse.latencyMs / 1000).toFixed(2)} {t.searchEngine.secUnit}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t.searchEngine.sourceShortNames.wikipedia} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.wikipedia]})
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t.searchEngine.sourceShortNames.openalex} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.openalex]})
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t.searchEngine.sourceShortNames.openlibrary} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.openlibrary]})
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t.searchEngine.sourceShortNames.google} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.google]})
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {t.searchEngine.sourceShortNames.facebook} ({t.searchEngine.sourceStatus[searchResponse.sourcesStatus.facebook]})
-            </span>
-          </div>
+      {/* Result Metrics, Smart Query Focus & Transparent Multi-Source Fallback Status */}
+      {searchResponse && !loading && (() => {
+        const ss = searchResponse.sourcesStatus;
+        const sourceEntries: Array<{ key: string; label: string; status: string }> = [
+          { key: 'openalex', label: t.searchEngine.sourceShortNames.openalex, status: ss.openalex },
+          ...(ss.crossref ? [{ key: 'crossref', label: t.searchEngine.sourceShortNames.crossref, status: ss.crossref }] : []),
+          { key: 'openlibrary', label: t.searchEngine.sourceShortNames.openlibrary, status: ss.openlibrary },
+          ...(ss.googlebooks ? [{ key: 'googlebooks', label: t.searchEngine.sourceShortNames.googlebooks, status: ss.googlebooks }] : []),
+          ...(ss.stackexchange ? [{ key: 'stackexchange', label: t.searchEngine.sourceShortNames.stackexchange, status: ss.stackexchange }] : []),
+          ...(ss.github ? [{ key: 'github', label: t.searchEngine.sourceShortNames.github, status: ss.github }] : []),
+          ...(ss.nominatim ? [{ key: 'nominatim', label: t.searchEngine.sourceShortNames.nominatim, status: ss.nominatim }] : []),
+          ...(ss.google === 'ok' ? [{ key: 'google', label: t.searchEngine.sourceShortNames.google, status: ss.google }] : []),
+        ];
 
-          {searchResponse.sourcesStatus.google !== 'ok' && (
-            <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
-              {searchResponse.sourcesStatus.google === 'unconfigured'
-                ? t.searchEngine.googleUnconfiguredNotice
-                : searchResponse.sourcesStatus.googleMessage}
-            </p>
-          )}
+        const unavailableList = [
+          ...(ss.openalex !== 'ok' ? [t.searchEngine.sourceShortNames.openalex] : []),
+          ...(ss.crossref === 'unavailable' ? [t.searchEngine.sourceShortNames.crossref] : []),
+          ...(ss.openlibrary !== 'ok' ? [t.searchEngine.sourceShortNames.openlibrary] : []),
+          ...(ss.googlebooks === 'unavailable' ? [t.searchEngine.sourceShortNames.googlebooks] : []),
+          ...(ss.stackexchange === 'unavailable' ? [t.searchEngine.sourceShortNames.stackexchange] : []),
+          ...(ss.github === 'unavailable' ? [t.searchEngine.sourceShortNames.github] : []),
+          ...(ss.nominatim === 'unavailable' ? [t.searchEngine.sourceShortNames.nominatim] : []),
+          ...(ss.google === 'error' ? [t.searchEngine.sourceShortNames.google] : []),
+        ];
 
-          {searchResponse.sourcesStatus.facebook !== 'ok' &&
-            Boolean(searchResponse.sourcesStatus.facebookMessage) && (
-              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
-                {searchResponse.sourcesStatus.facebook === 'unconfigured'
-                  ? t.searchEngine.facebookUnconfiguredNotice
-                  : searchResponse.sourcesStatus.facebookMessage}
+        const showUnderstoodChip =
+          Boolean(searchResponse.isLongQuestion) &&
+          Boolean(searchResponse.understoodQuery) &&
+          searchResponse.understoodQuery!.toLowerCase() !== searchResponse.query.toLowerCase();
+
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500">
+              <span className="font-mono-tabular font-semibold text-[#0A1628]">
+                {searchResponse.totalResults} {t.searchEngine.resultsCount}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">
+                {(searchResponse.latencyMs / 1000).toFixed(2)} {t.searchEngine.secUnit}
+              </span>
+              {showUnderstoodChip && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-[#1D4ED8] font-medium">
+                    {t.searchEngine.understoodQueryLabel}: “{searchResponse.understoodQuery}”
+                  </span>
+                </>
+              )}
+              {sourceEntries.map((entry) => (
+                <React.Fragment key={entry.key}>
+                  <span aria-hidden="true">·</span>
+                  <span className={entry.status === 'ok' ? 'text-slate-600' : 'text-amber-700'}>
+                    {entry.label} ({t.searchEngine.sourceStatus[entry.status as keyof typeof t.searchEngine.sourceStatus] ?? entry.status})
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+
+            {unavailableList.length > 0 && searchResponse.totalResults > 0 && (
+              <p className="text-xs text-amber-900 bg-amber-50/70 border border-amber-200 rounded-lg px-3.5 py-2">
+                {t.searchEngine.fallbackNoticePrefix}
+                {unavailableList.join(' · ')}
+                {t.searchEngine.fallbackNoticeSuffix}
               </p>
             )}
-        </div>
-      )}
+
+            {ss.google !== 'ok' && (sourceFilter === 'all' || sourceFilter === 'google') && (
+              <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+                {ss.google === 'unconfigured'
+                  ? t.searchEngine.googleUnconfiguredNotice
+                  : ss.googleMessage}
+              </p>
+            )}
+
+            {sourceFilter === 'facebook' &&
+              ss.facebook !== 'ok' &&
+              Boolean(ss.facebookMessage) && (
+                <p className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3.5 py-2">
+                  {ss.facebook === 'unconfigured'
+                    ? t.searchEngine.facebookUnconfiguredNotice
+                    : ss.facebookMessage}
+                </p>
+              )}
+          </div>
+        );
+      })()}
 
       {/* Loading State */}
       {loading ? (
@@ -455,12 +521,18 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                         <span className="font-semibold text-[#1D4ED8]">{item.sourceName}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="truncate max-w-[180px]">{item.domain}</span>
+                        <span className="truncate max-w-[200px]">{item.domain}</span>
+                        {item.authorOrChannel && !item.sourceName.includes(item.authorOrChannel) && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate max-w-[180px] text-slate-600">{item.authorOrChannel}</span>
+                          </>
+                        )}
                         {item.publishedAt && (
                           <>
                             <span aria-hidden="true">·</span>
                             <time dateTime={item.publishedAt} className="font-mono-tabular">
-                              {formatRelativeTime(item.publishedAt, lang)}
+                              {formatPublishedLabel(item.publishedAt, lang)}
                             </time>
                           </>
                         )}
@@ -486,6 +558,10 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
 
                       <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">
                         {item.description}
+                      </p>
+
+                      <p className="text-[11px] text-slate-400 truncate" dir="ltr">
+                        {item.url}
                       </p>
 
                       {item.youtubeId && (
@@ -540,9 +616,12 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                 </button>
 
                 <div className="flex items-center gap-1.5">
-                  {Array.from({ length: searchResponse.totalPages }, (_, i) => i + 1)
-                    .slice(0, 7)
-                    .map((p) => (
+                  {getPaginationWindow(searchResponse.page, searchResponse.totalPages).map((p, idx) =>
+                    p === 'ellipsis' ? (
+                      <span key={`e-${idx}`} className="px-1.5 text-xs text-slate-400">
+                        …
+                      </span>
+                    ) : (
                       <button
                         key={p}
                         type="button"
@@ -555,7 +634,8 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                       >
                         {p}
                       </button>
-                    ))}
+                    )
+                  )}
                 </div>
 
                 <button
@@ -579,8 +659,8 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   <span className="text-xs font-semibold uppercase tracking-wider text-blue-300">
                     {t.knowledgePanel.heading}
                   </span>
-                  <span className="text-xs text-slate-300">
-                    {t.searchEngine.sourceShortNames.wikipedia} ({t.newsSearch.langScopes[searchResponse.knowledgePanel.language]})
+                  <span className="text-xs text-slate-300 truncate max-w-[160px]">
+                    {searchResponse.knowledgePanel.sourceLabel}
                   </span>
                 </div>
 
@@ -589,7 +669,7 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                     src={searchResponse.knowledgePanel.imageUrl}
                     alt={searchResponse.knowledgePanel.title}
                     category="education"
-                    sourceName={t.searchEngine.sourceShortNames.wikipedia}
+                    sourceName={searchResponse.knowledgePanel.sourceLabel}
                     aspectClass="aspect-[16/10]"
                   />
                 )}
@@ -634,12 +714,12 @@ export const SearchResultsView: React.FC<SearchResultsViewProps> = ({
                   )}
 
                   <a
-                    href={searchResponse.knowledgePanel.wikipediaUrl}
+                    href={searchResponse.knowledgePanel.sourceUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#0A1628] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors"
                   >
-                    <span>{t.knowledgePanel.readWikipedia}</span>
+                    <span>{t.knowledgePanel.openSource}</span>
                     <ArrowUpRight className="w-4 h-4" aria-hidden="true" />
                   </a>
 

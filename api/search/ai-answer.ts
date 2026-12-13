@@ -14,7 +14,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const body = await readJsonBody(req);
-    const query = typeof body.query === 'string' ? body.query.trim().slice(0, 160) : '';
+    const query = typeof body.query === 'string' ? body.query.trim().slice(0, 320) : '';
     const lang = parseLanguage(body.lang);
     const rawSources = Array.isArray(body.sources) ? body.sources : [];
 
@@ -24,12 +24,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const sanitizedSources = rawSources
-      .slice(0, 8)
+      .slice(0, 10)
       .map((s: Record<string, unknown>, idx: number) => {
         const url = sanitizeHttpUrl(s?.url);
-        const title = typeof s?.title === 'string' ? s.title.slice(0, 200) : '';
-        const description = typeof s?.description === 'string' ? s.description.slice(0, 320) : '';
-        const sourceName = typeof s?.sourceName === 'string' ? s.sourceName.slice(0, 100) : '';
+        const title = typeof s?.title === 'string' ? s.title.slice(0, 220) : '';
+        const description = typeof s?.description === 'string' ? s.description.slice(0, 360) : '';
+        const sourceName = typeof s?.sourceName === 'string' ? s.sourceName.slice(0, 120) : '';
         const index = typeof s?.index === 'number' && Number.isInteger(s.index) ? s.index : idx + 1;
         if (!url || !title) return null;
         return { index, title, description, sourceName, url };

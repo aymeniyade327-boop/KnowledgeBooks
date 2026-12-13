@@ -15,7 +15,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!allowMethods(req, res, ['GET'])) return;
 
   const params = getSearchParams(req);
-  const query = (params.get('q') ?? '').trim().slice(0, 160);
+  const query = (params.get('q') ?? '').trim().slice(0, 320);
   if (!query) {
     sendJson(res, 400, { error: 'Search query is required.' });
     return;

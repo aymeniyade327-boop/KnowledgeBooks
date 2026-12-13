@@ -526,7 +526,6 @@ const CACHE_TTL_MS = 5 * 60 * 1000;
 const newsCache = new Map<string, { timestamp: number; data: NewsFeedResponse }>();
 const videoCache = new Map<string, { timestamp: number; data: VideoFeedResponse }>();
 const facebookCache = new Map<string, { timestamp: number; articles: NewsArticle[] }>();
-const wikipediaNewsCache = new Map<string, { timestamp: number; articles: NewsArticle[] }>();
 
 export function sanitizeHttpUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
@@ -1177,290 +1176,6 @@ function inferCategoryFromText(text: string): string {
   return 'world';
 }
 
-const WIKI_NEWS_USER_AGENT = 'KnowledgeBooksBot/1.0 (https://knowledgebooks.org; news aggregator)';
-
-export async function fetchWikipediaNews(
-  lang: Language,
-  query = ''
-): Promise<{
-  status: 'ok' | 'unavailable';
-  articles: NewsArticle[];
-}> {
-  const cached = wikipediaNewsCache.get(lang);
-  let baseArticles: NewsArticle[] | null =
-    cached && Date.now() - cached.timestamp < CACHE_TTL_MS ? cached.articles : null;
-
-  if (!baseArticles) {
-    const collected: NewsArticle[] = [];
-    const sourceLabel =
-      lang === 'fr'
-        ? 'Wikipédia · Actualités'
-        : lang === 'ar'
-          ? 'ويكيبيديا · في الأخبار'
-          : 'Wikipedia · In the News';
-    const verificationReason =
-      lang === 'fr'
-        ? 'Actualités encyclopédiques vérifiées par les contributeurs de Wikipédia.'
-        : lang === 'ar'
-          ? 'أخبار موسوعية موثقة ومحدّثة من بوابة الأحداث الجارية في ويكيبيديا.'
-          : 'Curated encyclopedic news dispatch from Wikipedia Current Events & In the News.';
-
-    // 1. Official Wikimedia Featured Feed API ("In the news") — populated for EN & FR
-    if (lang !== 'ar') {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4000);
-      try {
-        const now = new Date();
-        const y = now.getUTCFullYear();
-        const m = String(now.getUTCMonth() + 1).padStart(2, '0');
-        const d = String(now.getUTCDate()).padStart(2, '0');
-        const featuredUrl = `https://${lang}.wikipedia.org/api/rest_v1/feed/featured/${y}/${m}/${d}`;
-        const res = await fetch(featuredUrl, {
-          signal: controller.signal,
-          headers: { 'User-Agent': WIKI_NEWS_USER_AGENT, Accept: 'application/json' },
-        });
-
-        if (res.ok) {
-          const json = (await res.json()) as {
-            news?: Array<{
-              story?: string;
-              links?: Array<{
-                title?: string;
-                titles?: { normalized?: string };
-                description?: string;
-                extract?: string;
-                timestamp?: string;
-                thumbnail?: { source?: string };
-                originalimage?: { source?: string };
-                content_urls?: { desktop?: { page?: string } };
-              }>;
-            }>;
-          };
-
-          for (const entry of json.news ?? []) {
-            const storyText = stripHtmlToSummary(entry.story ?? '', 260);
-            if (!storyText) continue;
-
-            const links = entry.links ?? [];
-            const primaryLink =
-              links.find((l) => l.thumbnail?.source || l.originalimage?.source) ?? links[0];
-            const linkTitles = links.map((l) => l.titles?.normalized || l.title || '').join(' ');
-            const linkExtracts = links.map((l) => l.extract || l.description || '').join(' ');
-
-            const sourceUrl =
-              sanitizeHttpUrl(primaryLink?.content_urls?.desktop?.page) ??
-              (primaryLink?.title
-                ? `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(primaryLink.title)}`
-                : `https://${lang}.wikipedia.org/wiki/Portal:Current_events`);
-
-            const title = buildHeadlineFromSocialPost(storyText) || primaryLink?.titles?.normalized || storyText;
-            const extraContext = primaryLink?.extract ? stripHtmlToSummary(primaryLink.extract, 160) : '';
-            const summary =
-              extraContext && !storyText.toLowerCase().includes(extraContext.slice(0, 30).toLowerCase())
-                ? `${storyText} — ${extraContext}`
-                : storyText;
-
-            const imageUrl = sanitizeHttpUrl(
-              primaryLink?.thumbnail?.source || primaryLink?.originalimage?.source
-            );
-            const publishedAt = normalizeDate(primaryLink?.timestamp);
-            const category = inferCategoryFromText(`${storyText} ${linkTitles} ${linkExtracts}`);
-
-            const candidate: NewsArticle = {
-              id: `wikinews-wp-${lang}-${crypto.createHash('sha1').update(`${sourceUrl}:${storyText}`).digest('hex').slice(0, 12)}`,
-              title,
-              summary,
-              category,
-              language: lang,
-              sourceName: sourceLabel,
-              sourceDomain: `${lang}.wikipedia.org`,
-              sourceUrl,
-              imageUrl,
-              publishedAt,
-              verificationStatus: 'verified',
-              verificationReason,
-            };
-
-            if (
-              !isIsraeliNewsItem({
-                ...candidate,
-                description: `${linkTitles} ${linkExtracts}`,
-              })
-            ) {
-              collected.push(candidate);
-            }
-          }
-        }
-      } catch {
-        // Fallback below
-      } finally {
-        clearTimeout(timeout);
-      }
-    }
-
-    // 2. Template / Portal In-the-News fallback (primary for Arabic, plus extra depth if needed)
-    if (collected.length < 5) {
-      const templatePage =
-        lang === 'ar'
-          ? 'قالب:في_الأخبار'
-          : lang === 'fr'
-            ? 'Modèle:Accueil_actualité'
-            : 'Template:In_the_news';
-      const tplController = new AbortController();
-      const tplTimeout = setTimeout(() => tplController.abort(), 3500);
-      try {
-        const parseUrl = new URL(`https://${lang}.wikipedia.org/w/api.php`);
-        parseUrl.searchParams.set('action', 'parse');
-        parseUrl.searchParams.set('page', templatePage);
-        parseUrl.searchParams.set('prop', 'text');
-        parseUrl.searchParams.set('format', 'json');
-
-        const res = await fetch(parseUrl.toString(), {
-          signal: tplController.signal,
-          headers: { 'User-Agent': WIKI_NEWS_USER_AGENT, Accept: 'application/json' },
-        });
-        if (res.ok) {
-          const json = (await res.json()) as {
-            parse?: { text?: { '*'?: string } };
-          };
-          const html = json.parse?.text?.['*'] ?? '';
-          const liMatches = [...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)].map((m) => m[1]);
-
-          const parsedCandidates: Array<{
-            text: string;
-            wikiSlug: string | null;
-            sourceUrl: string;
-          }> = [];
-
-          for (const li of liMatches) {
-            const cleanText = stripHtmlToSummary(li, 260);
-            if (!cleanText || cleanText.length < 40) continue;
-            if (
-              /^(أحداث جارية|وفيات حديثة|أرشيف|ترشيح|يفضل وضع|يجب |ملاحظة|تستطيع تغيير|archive|more current events|actualités)/i.test(
-                cleanText
-              ) ||
-              /(الكلمات المفتاحية|الخط الغليظ|ثلاث فواصل|ترشيح خبر|تعديل قالب:)/i.test(cleanText)
-            ) {
-              continue;
-            }
-            const hrefMatch = /href="(\/wiki\/([^"#?]+)(?:#[^"]*)?)"/i.exec(li);
-            const rawSlug = hrefMatch?.[2] ? decodeURIComponent(hrefMatch[2]) : null;
-            const wikiSlug =
-              rawSlug && !/^(File:|Image:|Special:|Portal:|Wikipedia:|بوابة:|ملف:|خاص:|Wikipédia:|Fichier:)/i.test(rawSlug)
-                ? rawSlug
-                : null;
-            const sourceUrl = hrefMatch?.[1]
-              ? `https://${lang}.wikipedia.org${hrefMatch[1]}`
-              : `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(templatePage)}`;
-
-            if (isIsraeliNewsItem({ title: cleanText, summary: cleanText, sourceUrl })) {
-              continue;
-            }
-            parsedCandidates.push({ text: cleanText, wikiSlug, sourceUrl });
-            if (parsedCandidates.length >= 6) break;
-          }
-
-          // Fetch lead summary/thumbnail for top parsed entries in parallel
-          const enriched = await Promise.all(
-            parsedCandidates.map(async (item, idx) => {
-              let imageUrl: string | null = null;
-              let extraSummary = '';
-              let timestamp = new Date(Date.now() - idx * 3600_000).toISOString();
-
-              if (item.wikiSlug) {
-                const sCtrl = new AbortController();
-                const sTimer = setTimeout(() => sCtrl.abort(), 2500);
-                try {
-                  const sumRes = await fetch(
-                    `https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(item.wikiSlug)}`,
-                    {
-                      signal: sCtrl.signal,
-                      headers: { 'User-Agent': WIKI_NEWS_USER_AGENT, Accept: 'application/json' },
-                    }
-                  );
-                  if (sumRes.ok) {
-                    const sumJson = (await sumRes.json()) as {
-                      thumbnail?: { source?: string };
-                      extract?: string;
-                      timestamp?: string;
-                    };
-                    imageUrl = sanitizeHttpUrl(sumJson.thumbnail?.source);
-                    if (sumJson.extract) {
-                      extraSummary = stripHtmlToSummary(sumJson.extract, 150);
-                    }
-                    if (sumJson.timestamp) {
-                      timestamp = normalizeDate(sumJson.timestamp);
-                    }
-                  }
-                } catch {
-                  // Keep without thumbnail
-                } finally {
-                  clearTimeout(sTimer);
-                }
-              }
-
-              if (isIsraeliNewsItem({ title: item.text, summary: `${item.text} ${extraSummary}`, sourceUrl: item.sourceUrl })) {
-                return null;
-              }
-
-              const title = buildHeadlineFromSocialPost(item.text) || item.text;
-              const summary = extraSummary ? `${item.text} — ${extraSummary}` : item.text;
-              const article: NewsArticle = {
-                id: `wikinews-tpl-${lang}-${crypto.createHash('sha1').update(`${item.sourceUrl}:${item.text}`).digest('hex').slice(0, 12)}`,
-                title,
-                summary,
-                category: inferCategoryFromText(`${item.text} ${extraSummary}`),
-                language: lang,
-                sourceName: sourceLabel,
-                sourceDomain: `${lang}.wikipedia.org`,
-                sourceUrl: item.sourceUrl,
-                imageUrl,
-                publishedAt: timestamp,
-                verificationStatus: 'verified',
-                verificationReason,
-              };
-              return article;
-            })
-          );
-
-          for (const art of enriched) {
-            if (art && !collected.some((c) => c.title === art.title)) {
-              collected.push(art);
-            }
-          }
-        }
-      } catch {
-        // Ignore fallback errors
-      } finally {
-        clearTimeout(tplTimeout);
-      }
-    }
-
-    baseArticles = collected;
-    if (collected.length > 0) {
-      wikipediaNewsCache.set(lang, { timestamp: Date.now(), articles: collected });
-    }
-  }
-
-  let filtered = baseArticles.filter((a) => !isIsraeliNewsItem(a));
-  if (query.trim()) {
-    const q = query.trim().toLowerCase();
-    const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
-    filtered = filtered.filter((a) => {
-      const hay = `${a.title} ${a.summary} ${a.sourceName}`.toLowerCase();
-      if (hay.includes(q)) return true;
-      if (tokens.length === 0) return false;
-      const matches = tokens.filter((tok) => hay.includes(tok)).length;
-      return matches >= Math.ceil(tokens.length / 2);
-    });
-  }
-
-  return {
-    status: filtered.length > 0 || baseArticles.length > 0 ? 'ok' : 'unavailable',
-    articles: filtered,
-  };
-}
-
 export async function getNewsArticles(params: {
   lang: Language;
   category: string;
@@ -1486,10 +1201,9 @@ export async function getNewsArticles(params: {
     }
   }
 
-  const [settled, fbRes, wikiNewsRes, guardianItems, gnewsItems] = await Promise.all([
+  const [settled, fbRes, guardianItems, gnewsItems] = await Promise.all([
     Promise.allSettled(selectedFeeds.map((feed) => fetchSingleFeed(feed))),
     fetchFacebookPageNews(lang, query),
-    fetchWikipediaNews(lang, query),
     lang === 'en' && process.env.GUARDIAN_API_KEY?.trim()
       ? fetchOptionalGuardianApi(category, query)
       : Promise.resolve([] as NewsArticle[]),
@@ -1518,21 +1232,6 @@ export async function getNewsArticles(params: {
     liveArticles.push(...fbForCategory);
   }
 
-  const matchingWiki =
-    category && category !== 'all'
-      ? wikiNewsRes.articles.filter((a) => a.category === category)
-      : wikiNewsRes.articles;
-  const remainingWiki =
-    category && category !== 'all'
-      ? wikiNewsRes.articles.filter((a) => a.category !== category)
-      : [];
-  const wikiForCategory = [...matchingWiki, ...remainingWiki];
-
-  if (wikiNewsRes.status === 'ok' && wikiForCategory.length > 0) {
-    sourcesSucceeded += 1;
-    liveArticles.push(...wikiForCategory);
-  }
-
   if (guardianItems.length > 0) {
     sourcesSucceeded += 1;
     liveArticles.push(...guardianItems);
@@ -1557,8 +1256,7 @@ export async function getNewsArticles(params: {
 
   liveArticles = liveArticles.filter((a) => !isIsraeliNewsItem(a));
 
-  const sortedLive = deduplicateAndSort(liveArticles);
-  const dedupedLive = interleaveWikipediaNews(sortedLive, category);
+  const dedupedLive = deduplicateAndSort(liveArticles);
 
   const status: NewsFeedResponse['status'] =
     sourcesSucceeded === 0 && dedupedLive.length === 0
@@ -1571,7 +1269,7 @@ export async function getNewsArticles(params: {
     articles: dedupedLive,
     status,
     fetchedAt: new Date().toISOString(),
-    sourcesQueried: selectedFeeds.length + 1,
+    sourcesQueried: selectedFeeds.length,
     sourcesSucceeded,
     errorMessage:
       status === 'unavailable'
@@ -1585,10 +1283,6 @@ export async function getNewsArticles(params: {
       status: fbRes.status,
       message: fbRes.message,
       count: fbForCategory.length,
-    },
-    wikipediaStatus: {
-      status: wikiNewsRes.status,
-      count: wikiForCategory.length,
     },
   };
 
@@ -1613,42 +1307,6 @@ function deduplicateAndSort(items: NewsArticle[]): NewsArticle[] {
     if (!a.isBreaking && b.isBreaking) return 1;
     return Date.parse(b.publishedAt) - Date.parse(a.publishedAt);
   });
-}
-
-function interleaveWikipediaNews(items: NewsArticle[], category = 'all'): NewsArticle[] {
-  const allWiki = items.filter((a) => a.sourceDomain.endsWith('wikipedia.org'));
-  if (allWiki.length === 0) return items;
-
-  const wikiItems =
-    category && category !== 'all'
-      ? [
-          ...allWiki.filter((a) => a.category === category),
-          ...allWiki.filter((a) => a.category !== category),
-        ]
-      : allWiki;
-
-  const nonWiki = items.filter((a) => !a.sourceDomain.endsWith('wikipedia.org'));
-  if (nonWiki.length === 0) return wikiItems;
-
-  const promotedWiki = wikiItems.slice(0, 6);
-  const remainingWiki = wikiItems.slice(6);
-  const result: NewsArticle[] = [];
-  const targetSlots = new Set([2, 5, 8, 11, 14, 17]);
-  let nonWikiIdx = 0;
-  let wikiIdx = 0;
-
-  while (nonWikiIdx < nonWiki.length || wikiIdx < promotedWiki.length) {
-    if (wikiIdx < promotedWiki.length && (targetSlots.has(result.length) || nonWikiIdx >= nonWiki.length)) {
-      result.push(promotedWiki[wikiIdx++]);
-    } else if (nonWikiIdx < nonWiki.length) {
-      result.push(nonWiki[nonWikiIdx++]);
-    }
-  }
-
-  if (remainingWiki.length > 0) {
-    result.push(...remainingWiki);
-  }
-  return result;
 }
 
 const ISRAELI_NEWS_DOMAINS = [

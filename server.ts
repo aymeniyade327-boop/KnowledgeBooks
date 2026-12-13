@@ -7,7 +7,6 @@ import categoriesHandler from './api/categories.ts';
 import newsHandler from './api/news.ts';
 import facebookNewsHandler from './api/news/facebook.ts';
 import newsSearchHandler from './api/news/search.ts';
-import wikipediaNewsHandler from './api/news/wikipedia.ts';
 import searchHandler from './api/search.ts';
 import aiAnswerHandler from './api/search/ai-answer.ts';
 import suggestHandler from './api/suggest.ts';
@@ -24,7 +23,6 @@ async function startDevServer() {
   app.all('/api/categories', (req, res) => void categoriesHandler(req, res));
   app.all('/api/news', (req, res) => void newsHandler(req, res));
   app.all('/api/news/search', (req, res) => void newsSearchHandler(req, res));
-  app.all('/api/news/wikipedia', (req, res) => void wikipediaNewsHandler(req, res));
   app.all('/api/news/facebook', (req, res) => void facebookNewsHandler(req, res));
   app.all('/api/videos', (req, res) => void videosHandler(req, res));
   app.all('/api/suggest', (req, res) => void suggestHandler(req, res));

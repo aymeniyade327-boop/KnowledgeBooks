@@ -135,6 +135,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
         <input
           type="text"
           value={value}
+          maxLength={320}
           onFocus={() => setFocused(true)}
           onChange={(e) => {
             onChange(e.target.value);
