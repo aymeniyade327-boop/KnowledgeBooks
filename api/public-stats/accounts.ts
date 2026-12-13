@@ -21,21 +21,39 @@ function cleanEnv(val: unknown): string {
   return trimmed;
 }
 
-function resolveServerFirebaseTarget(): { projectId: string; databaseId: string } {
-  let projectId =
-    cleanEnv(process.env.FIREBASE_PROJECT_ID) || cleanEnv(process.env.VITE_FIREBASE_PROJECT_ID);
-  let databaseId =
-    cleanEnv(process.env.FIREBASE_DATABASE_ID) || cleanEnv(process.env.VITE_FIREBASE_DATABASE_ID);
+const SAFE_FIREBASE_ID_RE = /^[a-zA-Z0-9_()\-]{1,128}$/;
 
+function resolveServerFirebaseTarget(): {
+  projectId: string;
+  databaseId: string;
+  source: 'server_env' | 'vite_env' | 'local_config' | 'missing';
+  diagnostics: Record<string, boolean>;
+} {
+  const serverProjectId = cleanEnv(process.env.FIREBASE_PROJECT_ID);
+  const serverDatabaseId = cleanEnv(process.env.FIREBASE_DATABASE_ID);
+  const viteProjectId = cleanEnv(process.env.VITE_FIREBASE_PROJECT_ID);
+  const viteDatabaseId = cleanEnv(process.env.VITE_FIREBASE_DATABASE_ID);
+
+  let projectId = serverProjectId || viteProjectId;
+  let databaseId = serverDatabaseId || viteDatabaseId;
+  let source: 'server_env' | 'vite_env' | 'local_config' | 'missing' = serverProjectId
+    ? 'server_env'
+    : viteProjectId
+      ? 'vite_env'
+      : 'missing';
+
+  let localConfigExists = false;
   if (!projectId || !databaseId) {
     try {
       const cfgPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-      if (fs.existsSync(cfgPath)) {
+      localConfigExists = fs.existsSync(cfgPath);
+      if (localConfigExists) {
         const raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as RuntimeFirebaseConfig;
-        if (!projectId && typeof raw.projectId === 'string') {
+        if (!projectId && typeof raw.projectId === 'string' && raw.projectId.trim()) {
           projectId = raw.projectId.trim();
+          source = 'local_config';
         }
-        if (!databaseId && typeof raw.firestoreDatabaseId === 'string') {
+        if (!databaseId && typeof raw.firestoreDatabaseId === 'string' && raw.firestoreDatabaseId.trim()) {
           databaseId = raw.firestoreDatabaseId.trim();
         }
       }
@@ -47,6 +65,15 @@ function resolveServerFirebaseTarget(): { projectId: string; databaseId: string 
   return {
     projectId,
     databaseId: databaseId || '(default)',
+    source,
+    diagnostics: {
+      hasFirebaseProjectId: Boolean(serverProjectId),
+      hasFirebaseDatabaseId: Boolean(serverDatabaseId),
+      hasViteProjectId: Boolean(viteProjectId),
+      hasViteDatabaseId: Boolean(viteDatabaseId),
+      hasLocalConfigFile: localConfigExists,
+      usesDefaultDatabaseFallback: !databaseId,
+    },
   };
 }
 
@@ -69,10 +96,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   if (!allowMethods(req, res, ['GET'])) return;
 
-  const { projectId, databaseId } = resolveServerFirebaseTarget();
-  if (!projectId) {
+  const { projectId, databaseId, source, diagnostics } = resolveServerFirebaseTarget();
+  if (!projectId || !SAFE_FIREBASE_ID_RE.test(projectId) || !SAFE_FIREBASE_ID_RE.test(databaseId)) {
     console.error(
-      '[api/public-stats/accounts] Missing Firebase projectId. Set VITE_FIREBASE_PROJECT_ID (and VITE_FIREBASE_DATABASE_ID) in Vercel Environment Variables.'
+      '[api/public-stats/accounts] Missing or invalid Firebase target configuration.',
+      JSON.stringify({ source, diagnostics })
     );
     sendJson(
       res,
@@ -80,7 +108,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       {
         ok: false,
         code: 'FIREBASE_CONFIG_MISSING',
-        error: 'Server Firebase configuration is missing.',
+        error: 'Server Firebase configuration is missing or incomplete.',
       },
       NO_STORE_HEADER
     );
