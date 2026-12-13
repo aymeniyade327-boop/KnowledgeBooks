@@ -33,8 +33,25 @@ import { HomepageSections } from './components/HomepageSections.tsx';
 import { ArticleReader } from './components/ArticleReader.tsx';
 import { VideoCenter } from './components/VideoCenter.tsx';
 import { DiscoverView } from './components/DiscoverView.tsx';
+import { PublicDashboardView } from './components/PublicDashboardView.tsx';
 
-type PageView = 'home' | 'search' | 'news' | 'news-search' | 'videos' | 'discover' | 'reader';
+type PageView =
+  | 'home'
+  | 'search'
+  | 'news'
+  | 'news-search'
+  | 'videos'
+  | 'discover'
+  | 'reader'
+  | 'dashboard';
+
+function isDashboardLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.toLowerCase();
+  const viewParam = new URLSearchParams(window.location.search).get('view')?.toLowerCase();
+  return path === '/dashboard' || hash === '#/dashboard' || viewParam === 'dashboard';
+}
 
 const HISTORY_STORAGE_KEY = 'kb_search_history_v1';
 
@@ -97,8 +114,30 @@ function KnowledgeBooksShell({
 }) {
   const { user, authReady, signingIn, offline, authErrorKey, signInWithGoogle, signOutUser } =
     useAuth();
-  const [view, setView] = useState<PageView>('home');
+  const [view, setView] = useState<PageView>(() => (isDashboardLocation() ? 'dashboard' : 'home'));
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+
+  useEffect(() => {
+    function handlePopState() {
+      if (isDashboardLocation()) {
+        setView('dashboard');
+      } else {
+        setView((prev) => (prev === 'dashboard' ? 'home' : prev));
+      }
+    }
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const currentlyDashboard = window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/dashboard';
+    if (view === 'dashboard' && !currentlyDashboard) {
+      window.history.replaceState(null, '', '/dashboard');
+    } else if (view !== 'dashboard' && currentlyDashboard) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [view]);
 
   // Search engine state
   const [searchInput, setSearchInput] = useState('');
@@ -246,16 +285,32 @@ function KnowledgeBooksShell({
       setLoadingAi(false);
 
       try {
-        const params = new URLSearchParams({
-          q: cleanQ,
-          lang: opts.language,
-          category: opts.category,
-          sort: opts.sort,
-          source: opts.source,
-          verified: String(opts.verified),
-          page: String(opts.page),
-        });
-        const res = await fetch(`/api/search?${params.toString()}`);
+        const res =
+          cleanQ.length > 1500
+            ? await fetch('/api/search', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  query: cleanQ,
+                  lang: opts.language,
+                  category: opts.category,
+                  sort: opts.sort,
+                  source: opts.source,
+                  verified: opts.verified,
+                  page: opts.page,
+                }),
+              })
+            : await fetch(
+                `/api/search?${new URLSearchParams({
+                  q: cleanQ,
+                  lang: opts.language,
+                  category: opts.category,
+                  sort: opts.sort,
+                  source: opts.source,
+                  verified: String(opts.verified),
+                  page: String(opts.page),
+                }).toString()}`
+              );
         if (!res.ok) {
           throw new Error('Search request failed');
         }
@@ -538,6 +593,89 @@ function KnowledgeBooksShell({
     await signOutUser();
   }
 
+  function navigatePublicDashboard() {
+    setView('dashboard');
+    setSelectedArticle(null);
+    setSectionsMenuOpen(false);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // Public Dashboard is openly accessible to all visitors without signing in
+  if (!user && view === 'dashboard') {
+    return (
+      <div className="min-h-screen flex flex-col bg-white text-[#0A1628]">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <button
+              type="button"
+              onClick={navigateHome}
+              className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md"
+              aria-label={t.nav.homeAria}
+            >
+              <KnowledgeBooksLogo />
+            </button>
+
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div
+                className="inline-flex items-center bg-slate-100 border border-slate-200 rounded-lg p-0.5"
+                role="group"
+                aria-label={t.nav.languageAria}
+              >
+                {(
+                  [
+                    { code: 'en', label: 'EN' },
+                    { code: 'fr', label: 'FR' },
+                    { code: 'ar', label: 'العربية' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.code}
+                    type="button"
+                    onClick={() => setLang(opt.code)}
+                    className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                      lang === opt.code
+                        ? 'bg-[#0A1628] text-white'
+                        : 'text-slate-600 hover:text-[#0A1628]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={navigateHome}
+                className="px-3.5 py-1.5 rounded-lg bg-[#0A1628] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap transition-colors"
+              >
+                {t.publicDashboard.signInBtn}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1">
+          <PublicDashboardView
+            lang={lang}
+            t={t}
+            isAuthenticated={false}
+            onBackToApp={navigateHome}
+            onGoogleSignIn={() => void signInWithGoogle(lang)}
+            signingIn={signingIn}
+          />
+        </main>
+
+        <footer className="bg-[#0A1628] text-white border-t border-slate-800">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs text-slate-400">
+            <p>{t.footer.copyright}</p>
+            <p>{t.tagline}</p>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
   // Strict Auth Readiness Gate — never flash or expose protected content before Firebase verifies session
   if (!authReady) {
     return (
@@ -551,7 +689,7 @@ function KnowledgeBooksShell({
     );
   }
 
-  // Strict Non-Bypassable Login Gate — unauthenticated users cannot dismiss modal or view protected content
+  // Strict Non-Bypassable Login Gate — unauthenticated users cannot view protected sections
   if (!user) {
     return (
       <LoginModal
@@ -562,6 +700,7 @@ function KnowledgeBooksShell({
         offline={offline}
         authErrorKey={authErrorKey}
         onGoogleSignIn={() => void signInWithGoogle(lang)}
+        onOpenPublicDashboard={navigatePublicDashboard}
       />
     );
   }
@@ -643,6 +782,17 @@ function KnowledgeBooksShell({
               }`}
             >
               {t.nav.discover}
+            </button>
+            <button
+              type="button"
+              onClick={navigatePublicDashboard}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                view === 'dashboard'
+                  ? 'border-[#1D4ED8] text-[#0A1628] font-semibold'
+                  : 'border-transparent hover:text-[#0A1628]'
+              }`}
+            >
+              {t.publicDashboard.navLabel}
             </button>
             <div className="relative">
               <button
@@ -790,6 +940,13 @@ function KnowledgeBooksShell({
               >
                 {t.nav.discover}
               </button>
+              <button
+                type="button"
+                onClick={navigatePublicDashboard}
+                className="text-start px-3 py-2.5 rounded-lg text-sm font-semibold bg-blue-50 text-[#1D4ED8]"
+              >
+                {t.publicDashboard.navLabel}
+              </button>
               {categories.map((cat) => (
                 <button
                   key={cat.id}
@@ -806,7 +963,7 @@ function KnowledgeBooksShell({
       </header>
 
       {/* Compact Top Search Bar when on Search / News / Videos / Discover / Reader */}
-      {view !== 'home' && view !== 'news-search' && (
+      {view !== 'home' && view !== 'news-search' && view !== 'dashboard' && (
         <div className="border-b border-slate-200 bg-slate-50/70 py-3">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row md:items-center gap-3">
             <div className="flex-1 max-w-2xl">
@@ -1040,6 +1197,15 @@ function KnowledgeBooksShell({
                 activeVideo={activeVideo}
                 onSelectVideo={setActiveVideo}
               />
+            ) : view === 'dashboard' ? (
+              <PublicDashboardView
+                lang={lang}
+                t={t}
+                isAuthenticated={true}
+                onBackToApp={navigateHome}
+                onGoogleSignIn={() => void signInWithGoogle(lang)}
+                signingIn={signingIn}
+              />
             ) : view === 'discover' ? (
               <DiscoverView
                 categories={categories}
@@ -1159,6 +1325,13 @@ function KnowledgeBooksShell({
                 className="text-start py-1 hover:text-white"
               >
                 {t.nav.discover}
+              </button>
+              <button
+                type="button"
+                onClick={navigatePublicDashboard}
+                className="text-start py-1 hover:text-white"
+              >
+                {t.publicDashboard.navLabel}
               </button>
             </div>
           </div>

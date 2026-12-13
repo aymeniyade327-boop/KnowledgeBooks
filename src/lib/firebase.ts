@@ -11,8 +11,11 @@ import {
   getDoc,
   getDocFromServer,
   getFirestore,
+  onSnapshot,
+  runTransaction,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   type Firestore,
 } from 'firebase/firestore';
@@ -242,6 +245,64 @@ export interface UserProfileRecord {
   updatedAt?: unknown;
 }
 
+const inFlightProfileSyncs = new Map<string, Promise<UserProfileRecord | null>>();
+
+async function ensureAccountCounterRecorded(safeUid: string): Promise<void> {
+  if (!dbInstance) return;
+  const markerPath = `account_markers/${safeUid}`;
+  const markerRef = doc(dbInstance, 'account_markers', safeUid);
+  const statsRef = doc(dbInstance, 'public_stats', 'accounts');
+
+  let markerExists = false;
+  try {
+    const markerSnap = await getDocFromServer(markerRef);
+    markerExists = markerSnap.exists();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, markerPath);
+  }
+
+  if (markerExists) {
+    return;
+  }
+
+  try {
+    await runTransaction(dbInstance, async (tx) => {
+      const [txMarkerSnap, statsSnap] = await Promise.all([
+        tx.get(markerRef),
+        tx.get(statsRef),
+      ]);
+
+      if (txMarkerSnap.exists()) {
+        return;
+      }
+
+      tx.set(markerRef, {
+        uid: safeUid,
+        createdAt: serverTimestamp(),
+      });
+
+      if (!statsSnap.exists()) {
+        tx.set(statsRef, {
+          totalRegisteredAccounts: 1,
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const rawCount = statsSnap.data()?.totalRegisteredAccounts;
+        const currentCount =
+          typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount >= 0
+            ? rawCount
+            : 0;
+        tx.update(statsRef, {
+          totalRegisteredAccounts: currentCount + 1,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${markerPath} + public_stats/accounts`);
+  }
+}
+
 export async function syncUserProfile(
   uid: string,
   displayName: string,
@@ -253,57 +314,178 @@ export async function syncUserProfile(
     return null;
   }
 
-  const safeUid = uid.slice(0, 128);
-  const safeName = (displayName.trim() || email.split('@')[0] || 'Reader').slice(0, 120);
-  const safeEmail = email.trim().slice(0, 254);
-  const safePhoto = photoURL ? photoURL.trim().slice(0, 1000) : '';
-  const path = `users/${safeUid}`;
-  const ref = doc(dbInstance, 'users', safeUid);
+  const safeUid = uid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  if (!safeUid || safeUid !== uid) {
+    return null;
+  }
 
-  try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      const payload: Record<string, unknown> = {
-        uid: safeUid,
+  const existingInFlight = inFlightProfileSyncs.get(safeUid);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  const task = (async (): Promise<UserProfileRecord | null> => {
+    const safeName = (displayName.trim() || email.split('@')[0] || 'Reader').slice(0, 120);
+    const safeEmail = email.trim().slice(0, 254);
+    const safePhoto = photoURL ? photoURL.trim().slice(0, 1000) : '';
+    const userPath = `users/${safeUid}`;
+    const userRef = doc(dbInstance, 'users', safeUid);
+
+    // 1. Atomically record account marker & increment public_stats/accounts independently of legacy user doc shape
+    await ensureAccountCounterRecorded(safeUid);
+
+    // 2. Upsert private user profile document
+    try {
+      const snap = await getDoc(userRef);
+      if (!snap.exists()) {
+        const payload: Record<string, unknown> = {
+          uid: safeUid,
+          displayName: safeName,
+          email: safeEmail,
+          preferredLanguage,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (safePhoto) {
+          payload.photoURL = safePhoto;
+        }
+        await setDoc(userRef, payload);
+        return {
+          uid: safeUid,
+          displayName: safeName,
+          email: safeEmail,
+          ...(safePhoto ? { photoURL: safePhoto } : {}),
+          preferredLanguage,
+        };
+      }
+
+      const updatePayload: Record<string, unknown> = {
         displayName: safeName,
         email: safeEmail,
         preferredLanguage,
-        createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
       if (safePhoto) {
-        payload.photoURL = safePhoto;
+        updatePayload.photoURL = safePhoto;
       }
-      await setDoc(ref, payload);
+      await updateDoc(userRef, updatePayload);
+      const existingData = snap.data() as Partial<UserProfileRecord>;
       return {
         uid: safeUid,
         displayName: safeName,
         email: safeEmail,
         ...(safePhoto ? { photoURL: safePhoto } : {}),
         preferredLanguage,
+        createdAt: existingData.createdAt,
       };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, userPath);
     }
+  })();
 
-    const updatePayload: Record<string, unknown> = {
-      displayName: safeName,
-      email: safeEmail,
-      preferredLanguage,
-      updatedAt: serverTimestamp(),
-    };
-    if (safePhoto) {
-      updatePayload.photoURL = safePhoto;
-    }
-    await updateDoc(ref, updatePayload);
-    const existingData = snap.data() as Partial<UserProfileRecord>;
-    return {
-      uid: safeUid,
-      displayName: safeName,
-      email: safeEmail,
-      ...(safePhoto ? { photoURL: safePhoto } : {}),
-      preferredLanguage,
-      createdAt: existingData.createdAt,
-    };
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+  inFlightProfileSyncs.set(safeUid, task);
+  try {
+    return await task;
+  } finally {
+    inFlightProfileSyncs.delete(safeUid);
   }
+}
+
+export interface PublicAccountStatsSnapshot {
+  totalRegisteredAccounts: number;
+  updatedAt: string | null;
+  initialized: boolean;
+}
+
+function parsePublicStatsDoc(
+  exists: boolean,
+  data: Record<string, unknown> | undefined
+): PublicAccountStatsSnapshot {
+  if (!exists || !data) {
+    return {
+      totalRegisteredAccounts: 0,
+      updatedAt: null,
+      initialized: false,
+    };
+  }
+  const rawCount = data.totalRegisteredAccounts;
+  const totalRegisteredAccounts =
+    typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount >= 0 ? rawCount : 0;
+  let updatedAt: string | null = null;
+  const ts = data.updatedAt;
+  if (ts instanceof Timestamp) {
+    updatedAt = ts.toDate().toISOString();
+  } else if (ts && typeof (ts as { toDate?: unknown }).toDate === 'function') {
+    updatedAt = (ts as { toDate: () => Date }).toDate().toISOString();
+  }
+  return {
+    totalRegisteredAccounts,
+    updatedAt,
+    initialized: true,
+  };
+}
+
+export function subscribePublicAccountStats(
+  onUpdate: (stats: PublicAccountStatsSnapshot) => void,
+  onError: (err: unknown) => void
+): () => void {
+  if (!dbInstance) {
+    onError(new Error('Firebase is not configured.'));
+    return () => {};
+  }
+  const path = 'public_stats/accounts';
+  const ref = doc(dbInstance, 'public_stats', 'accounts');
+  return onSnapshot(
+    ref,
+    (snap) => {
+      onUpdate(parsePublicStatsDoc(snap.exists(), snap.data()));
+    },
+    (error) => {
+      try {
+        handleFirestoreError(error, OperationType.GET, path);
+      } catch (wrapped) {
+        onError(wrapped);
+      }
+    }
+  );
+}
+
+export async function fetchPublicAccountStatsOnce(): Promise<PublicAccountStatsSnapshot> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Network offline: unable to reach Firebase server.');
+  }
+  if (!dbInstance) {
+    throw new Error('Firebase is not configured.');
+  }
+  const path = 'public_stats/accounts';
+  const ref = doc(dbInstance, 'public_stats', 'accounts');
+  try {
+    const snap = await getDocFromServer(ref);
+    return parsePublicStatsDoc(snap.exists(), snap.data());
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
+export async function refreshPublicAccountStats(
+  preferredLanguage: Language
+): Promise<PublicAccountStatsSnapshot> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    throw new Error('Network offline: unable to reach Firebase server.');
+  }
+  const currentUser = authInstance?.currentUser;
+  if (currentUser && currentUser.emailVerified) {
+    try {
+      await syncUserProfile(
+        currentUser.uid,
+        currentUser.displayName ?? '',
+        currentUser.email ?? '',
+        currentUser.photoURL,
+        preferredLanguage
+      );
+    } catch {
+      // Proceed to read live public_stats even if profile sync encounters a transient issue
+    }
+  }
+  return fetchPublicAccountStatsOnce();
 }

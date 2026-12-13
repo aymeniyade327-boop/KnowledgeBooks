@@ -130,20 +130,27 @@ const QUESTION_PREFIX_RE =
 
 const FILLER_TOKENS = new Set([
   'the', 'a', 'an', 'of', 'in', 'on', 'for', 'and', 'or', 'to', 'with', 'about', 'between', 'from', 'does', 'work',
-  'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'dans', 'pour', 'et', 'ou', 'sur', 'avec', 'est', 'sont', 'il', 'elle',
-  'في', 'من', 'على', 'إلى', 'عن', 'مع', 'بين', 'ما', 'هي', 'هو', 'هل', 'كيف', 'لماذا', 'أين', 'متى', 'التي', 'الذي', 'وكيف', 'وما',
-  'تم', 'التحقق', 'منها', 'منه', 'فيها', 'فيه', 'عنها', 'عنه', 'لها', 'له', 'بها', 'به', 'معها', 'ولماذا', 'وأين', 'ومتى', 'حول', 'أكثر', 'أهم', 'أبرز',
+  'what', 'which', 'who', 'whom', 'whose', 'where', 'when', 'why', 'how', 'is', 'are', 'was', 'were', 'be', 'been',
+  'being', 'have', 'has', 'had', 'do', 'did', 'can', 'could', 'will', 'would', 'should', 'may', 'might', 'this',
+  'that', 'these', 'those', 'into', 'than', 'then', 'there', 'their', 'they', 'them', 'you', 'your', 'our', 'more',
+  'most', 'some', 'many', 'such', 'other', 'explain', 'define', 'tell', 'me',
+  'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'dans', 'pour', 'et', 'ou', 'sur', 'avec', 'est', 'sont', 'il',
+  'elle', 'ce', 'cette', 'ces', 'qui', 'que', 'quoi', 'quel', 'quelle', 'comment', 'pourquoi', 'quand', 'par', 'plus',
+  'في', 'من', 'على', 'إلى', 'عن', 'مع', 'بين', 'ما', 'هي', 'هو', 'هل', 'كيف', 'لماذا', 'أين', 'متى', 'التي', 'الذي',
+  'الذين', 'اللذين', 'وكيف', 'وما', 'تم', 'التحقق', 'منها', 'منه', 'فيها', 'فيه', 'عنها', 'عنه', 'لها', 'له', 'بها',
+  'به', 'معها', 'ولماذا', 'وأين', 'ومتى', 'حول', 'أكثر', 'أهم', 'أبرز', 'يمكن', 'خلال', 'حيث', 'منذ', 'نحو', 'بشكل',
+  'هذا', 'هذه', 'ذلك', 'تلك', 'هؤلاء', 'أو', 'ثم', 'حتى', 'كل', 'بعض', 'عند', 'لدى', 'إذ', 'إذا', 'لكن', 'بل',
 ]);
 
 export function analyzeSearchQuery(rawQuery: string): QueryAnalysis {
-  const clean = rawQuery.trim();
+  const clean = rawQuery.replace(/\s+/g, ' ').trim();
   const words = clean.split(/\s+/).filter(Boolean);
   const hasQuestionMark = /[?؟]$/.test(clean);
   const startsWithQuestion = QUESTION_PREFIX_RE.test(clean);
   const isLongQuestion = words.length >= 5 || hasQuestionMark || startsWithQuestion;
 
   let stripped = clean.replace(/[?؟!.,;:«»"“”()[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
-  // Strip up to 2 leading question phrases (e.g., "Explain how does...")
+  // Strip up to 2 leading question phrases (e.g., "Explain how does...") without capping word count
   for (let i = 0; i < 2; i++) {
     const next = stripped.replace(QUESTION_PREFIX_RE, '').trim();
     if (next.length >= 2 && next !== stripped) {
@@ -153,20 +160,15 @@ export function analyzeSearchQuery(rawQuery: string): QueryAnalysis {
     }
   }
 
-  // If still long (>= 6 words), keep the most informative non-stopword tokens (up to 6)
   const strippedTokens = stripped.split(/\s+/).filter(Boolean);
-  let coreQuery = stripped;
-  if (strippedTokens.length > 5) {
-    const meaningful = strippedTokens.filter((tok) => !FILLER_TOKENS.has(tok.toLowerCase()));
-    if (meaningful.length >= 2) {
-      coreQuery = meaningful.slice(0, 6).join(' ');
-    } else {
-      coreQuery = strippedTokens.slice(0, 6).join(' ');
-    }
-  }
-  if (coreQuery.length < 2) {
-    coreQuery = clean;
-  }
+  const meaningful = strippedTokens.filter((tok) => !FILLER_TOKENS.has(tok.toLowerCase()));
+  // Preserve ALL meaningful tokens — never impose any 3-word or 6-word cap
+  const coreQuery =
+    meaningful.length >= 2
+      ? meaningful.join(' ')
+      : strippedTokens.length > 0
+        ? strippedTokens.join(' ')
+        : clean;
 
   const lower = clean.toLowerCase();
   const programming =
@@ -233,21 +235,24 @@ function computeRelevance(
   description: string,
   baseAuthority: number
 ): number {
-  const q = coreQuery.trim().toLowerCase() || query.trim().toLowerCase();
+  const raw = query.trim().toLowerCase();
+  const core = coreQuery.trim().toLowerCase();
+  const q = core || raw;
   if (!q) return baseAuthority;
   const t = title.toLowerCase();
   const d = description.toLowerCase();
   let score = baseAuthority;
 
-  if (t === q) score += 65;
-  else if (t.startsWith(q)) score += 38;
-  else if (t.includes(q)) score += 26;
+  if (t === raw || t === q) score += 65;
+  else if (t.startsWith(raw) || t.startsWith(q)) score += 38;
+  else if (t.includes(raw) || t.includes(q)) score += 26;
 
-  if (d.includes(q)) score += 10;
+  if (d.includes(raw) || d.includes(q)) score += 10;
 
+  const combinedSource = `${raw} ${core}`.replace(/[?؟!.,;:«»"“”()[\]]+/g, ' ');
   const tokens = Array.from(
     new Set(
-      q
+      combinedSource
         .split(/\s+/)
         .map((tok) => tok.trim())
         .filter((tok) => tok.length >= 2 && !FILLER_TOKENS.has(tok))
@@ -268,7 +273,7 @@ function computeRelevance(
       if (inTitle || inDesc) matchedAnywhere += 1;
     }
     const coverage = matchedAnywhere / tokens.length;
-    score += Math.round(coverage * 22);
+    score += Math.round(coverage * 24);
     if (matchedInTitle === tokens.length && tokens.length >= 2) {
       score += 14;
     }
@@ -1428,6 +1433,42 @@ export async function runGlobalSearch(params: {
     books: 'education',
   };
 
+  async function runWithFullQueryFallback<T extends { ok: boolean; results: SearchResultItem[] }>(
+    fetcher: (q: string) => Promise<T>,
+    allowOrExpansion = false
+  ): Promise<T> {
+    const primary = await fetcher(rawQ);
+    if (primary.results.length > 0) return primary;
+    if (coreQ && coreQ !== rawQ) {
+      const secondary = await fetcher(coreQ);
+      if (secondary.results.length > 0) return secondary;
+    }
+    if (allowOrExpansion) {
+      const terms = coreQ.split(/\s+/).filter((t) => t.length >= 2);
+      if (terms.length >= 4) {
+        const orQuery = terms.join(' OR ');
+        const tertiary = await fetcher(orQuery);
+        if (tertiary.results.length > 0) return tertiary;
+      }
+    }
+    return primary;
+  }
+
+  async function runGoogleNewsWithFallback(): Promise<SearchResultItem[]> {
+    const primary = await fetchGoogleNewsRssSearch(rawQ, lang);
+    if (primary.length > 0) return primary;
+    if (coreQ && coreQ !== rawQ) {
+      const secondary = await fetchGoogleNewsRssSearch(coreQ, lang);
+      if (secondary.length > 0) return secondary;
+    }
+    const terms = coreQ.split(/\s+/).filter((t) => t.length >= 2);
+    if (terms.length >= 4) {
+      const tertiary = await fetchGoogleNewsRssSearch(terms.join(' OR '), lang);
+      if (tertiary.length > 0) return tertiary;
+    }
+    return primary;
+  }
+
   const [
     googleRes,
     googleBooksRes,
@@ -1450,9 +1491,11 @@ export async function runGlobalSearch(params: {
           message: undefined as string | undefined,
           results: [],
         }),
-    shouldGoogleBooks ? fetchGoogleBooks(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
+    shouldGoogleBooks
+      ? runWithFullQueryFallback((q) => fetchGoogleBooks(q, lang))
+      : Promise.resolve({ ok: true, results: [] }),
     shouldNews
-      ? getNewsArticles({ lang, category: newsCatMap[category], query: coreQ })
+      ? getNewsArticles({ lang, category: newsCatMap[category], query: rawQ })
       : Promise.resolve({
           articles: [],
           status: 'ok' as const,
@@ -1461,22 +1504,36 @@ export async function runGlobalSearch(params: {
           sourcesSucceeded: 0,
         }),
     shouldFacebook
-      ? fetchFacebookPageNews(lang, coreQ)
+      ? fetchFacebookPageNews(lang, rawQ)
       : Promise.resolve({
           status: 'unconfigured' as const,
           message: undefined as string | undefined,
           articles: [],
         }),
-    shouldNews ? fetchGoogleNewsRssSearch(coreQ, lang) : Promise.resolve([]),
-    shouldOpenAlex ? fetchOpenAlexWorks(coreQ, category, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldCrossref ? fetchCrossrefWorks(coreQ, category, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldBooks ? fetchOpenLibraryBooks(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldStackExchange ? fetchStackExchangeResults(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldGithub ? fetchGithubRepositories(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldNominatim ? fetchNominatimPlaces(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
-    shouldImages ? fetchWikimediaImages(coreQ, lang) : Promise.resolve({ ok: true, results: [] }),
+    shouldNews ? runGoogleNewsWithFallback() : Promise.resolve([]),
+    shouldOpenAlex
+      ? runWithFullQueryFallback((q) => fetchOpenAlexWorks(q, category, lang), true)
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldCrossref
+      ? runWithFullQueryFallback((q) => fetchCrossrefWorks(q, category, lang))
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldBooks
+      ? runWithFullQueryFallback((q) => fetchOpenLibraryBooks(q, lang), true)
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldStackExchange
+      ? runWithFullQueryFallback((q) => fetchStackExchangeResults(q, lang))
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldGithub
+      ? runWithFullQueryFallback((q) => fetchGithubRepositories(q, lang), true)
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldNominatim
+      ? runWithFullQueryFallback((q) => fetchNominatimPlaces(q, lang))
+      : Promise.resolve({ ok: true, results: [] }),
+    shouldImages
+      ? runWithFullQueryFallback((q) => fetchWikimediaImages(q, lang), true)
+      : Promise.resolve({ ok: true, results: [] }),
     shouldVideos
-      ? getVideos({ lang, category: 'all', query: coreQ })
+      ? getVideos({ lang, category: 'all', query: rawQ })
       : Promise.resolve({
           videos: [],
           status: 'ok' as const,

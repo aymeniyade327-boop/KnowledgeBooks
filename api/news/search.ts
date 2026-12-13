@@ -41,7 +41,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const params = getSearchParams(req);
-    const query = (params.get('q') ?? '').trim().slice(0, 160);
+    const query = (params.get('q') ?? '').replace(/\s+/g, ' ').trim();
     const langScope = parseLangScope(params.get('lang'));
     const uiLang = parseUiLang(params.get('uiLang'));
     const category = (params.get('category') ?? 'all').slice(0, 48);

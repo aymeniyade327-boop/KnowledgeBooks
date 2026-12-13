@@ -283,6 +283,29 @@ export interface TranslationDictionary {
     message: string;
     reload: string;
   };
+  publicDashboard: {
+    navLabel: string;
+    openBtn: string;
+    title: string;
+    subtitle: string;
+    metricHeading: string;
+    metricCaption: string;
+    liveLabel: string;
+    lastUpdatedLabel: string;
+    noTimestampLabel: string;
+    refreshBtn: string;
+    refreshingBtn: string;
+    lastCheckedLabel: string;
+    privacyTitle: string;
+    privacyDesc: string;
+    atomicTitle: string;
+    atomicDesc: string;
+    backToAppBtn: string;
+    signInBtn: string;
+    unavailableError: string;
+    offlineRefreshError: string;
+    refreshSuccessMsg: string;
+  };
 }
 
 export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
@@ -581,6 +604,34 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       message: 'Something went wrong while loading this view. Please reload the page to continue.',
       reload: 'Reload',
     },
+    publicDashboard: {
+      navLabel: 'Public Dashboard',
+      openBtn: 'Open Public Dashboard',
+      title: 'Public Dashboard',
+      subtitle:
+        'Open transparency overview accessible to all KnowledgeBooks visitors without signing in.',
+      metricHeading: 'Total Registered Accounts',
+      metricCaption: 'Real verified KnowledgeBooks user accounts synced live from Firebase.',
+      liveLabel: 'Live auto-updating counter',
+      lastUpdatedLabel: 'Last account update',
+      noTimestampLabel: 'Synced live with Firebase',
+      refreshBtn: 'Refresh',
+      refreshingBtn: 'Refreshing...',
+      lastCheckedLabel: 'Checked live at',
+      privacyTitle: 'Strict Privacy Protection',
+      privacyDesc:
+        'Only the aggregate numeric total is published. User names, email addresses, UIDs, and personal profile records are never exposed.',
+      atomicTitle: 'Verified Real-Time Accounting',
+      atomicDesc:
+        'Each verified account registration atomically increments this counter once through Firestore Security Rules—no test or dummy figures.',
+      backToAppBtn: 'Back to KnowledgeBooks',
+      signInBtn: 'Sign In with Google',
+      unavailableError:
+        'Unable to read the live account count right now. Please check your connection and retry.',
+      offlineRefreshError:
+        'Cannot refresh from server while offline. Reconnect to the internet and try again.',
+      refreshSuccessMsg: 'Updated live from server successfully.',
+    },
   },
   fr: {
     documentTitle: 'KnowledgeBooks — Découvrir le monde. Tout comprendre.',
@@ -877,6 +928,34 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       message: 'Une erreur est survenue lors du chargement de cette vue. Veuillez recharger la page pour continuer.',
       reload: 'Recharger',
     },
+    publicDashboard: {
+      navLabel: 'Public Dashboard',
+      openBtn: 'Ouvrir le Public Dashboard',
+      title: 'Public Dashboard',
+      subtitle:
+        'Tableau de transparence ouvert à tous les visiteurs de KnowledgeBooks sans connexion requise.',
+      metricHeading: 'Total Registered Accounts',
+      metricCaption: 'Nombre réel de comptes KnowledgeBooks vérifiés synchronisés en direct depuis Firebase.',
+      liveLabel: 'Mise à jour automatique en direct',
+      lastUpdatedLabel: 'Dernière mise à jour',
+      noTimestampLabel: 'Synchronisé en direct avec Firebase',
+      refreshBtn: 'Actualiser',
+      refreshingBtn: 'Actualisation...',
+      lastCheckedLabel: 'Vérifié en direct à',
+      privacyTitle: 'Protection stricte des données',
+      privacyDesc:
+        'Seul le total numérique agrégé est publié. Aucun nom, adresse e-mail ou identifiant personnel n’est jamais exposé.',
+      atomicTitle: 'Comptage réel vérifié',
+      atomicDesc:
+        'Chaque inscription vérifiée incrémente ce compteur de manière atomique via les règles de sécurité Firestore — aucun chiffre fictif.',
+      backToAppBtn: 'Retour à KnowledgeBooks',
+      signInBtn: 'Se connecter avec Google',
+      unavailableError:
+        'Impossible de lire le compteur en direct actuellement. Vérifiez votre connexion et réessayez.',
+      offlineRefreshError:
+        'Impossible d’actualiser depuis le serveur hors ligne. Reconnectez-vous à Internet et réessayez.',
+      refreshSuccessMsg: 'Compteur actualisé avec succès depuis le serveur.',
+    },
   },
   ar: {
     documentTitle: 'KnowledgeBooks — اكتشف العالم. افهم كل شيء.',
@@ -1172,6 +1251,34 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
     errorBoundary: {
       message: 'حدث خطأ أثناء تحميل هذه الصفحة. يرجى إعادة تحميل الصفحة للمتابعة.',
       reload: 'إعادة التحميل',
+    },
+    publicDashboard: {
+      navLabel: 'Public Dashboard',
+      openBtn: 'عرض لوحة Public Dashboard',
+      title: 'Public Dashboard',
+      subtitle:
+        'لوحة إحصاءات عامة متاحة لجميع زوار منصة KnowledgeBooks دون الحاجة إلى تسجيل الدخول.',
+      metricHeading: 'Total Registered Accounts',
+      metricCaption: 'العدد الإجمالي الحقيقي للحسابات الموثقة والمسجلة في KnowledgeBooks مباشرة من Firebase.',
+      liveLabel: 'تحديث تلقائي مباشر عند تسجيل أي حساب جديد',
+      lastUpdatedLabel: 'آخر تحديث للعداد',
+      noTimestampLabel: 'متصل مباشرة بقاعدة Firebase',
+      refreshBtn: 'تحديث',
+      refreshingBtn: 'جارٍ التحديث...',
+      lastCheckedLabel: 'تم الفحص من الخادم في',
+      privacyTitle: 'حماية تامة للخصوصية',
+      privacyDesc:
+        'تُعرض القيمة الإجمالية فقط دون إظهار أي أسماء مستخدمين أو عناوين بريد إلكتروني أو بيانات شخصية.',
+      atomicTitle: 'احتساب حقيقي وموثق',
+      atomicDesc:
+        'يتم تحديث العداد تلقائياً ومرة واحدة لكل حساب موثق عبر قواعد أمان Firestore دون أي أرقام وهمية أو تجريبية.',
+      backToAppBtn: 'العودة إلى KnowledgeBooks',
+      signInBtn: 'تسجيل الدخول عبر Google',
+      unavailableError:
+        'تعذّر قراءة العدد المباشر للحسابات حالياً. يرجى التحقق من الاتصال والمحاولة مجدداً.',
+      offlineRefreshError:
+        'تعذّر التحديث من الخادم لأن الجهاز غير متصل بالإنترنت. يرجى إعادة الاتصال والمحاولة مجدداً.',
+      refreshSuccessMsg: 'تم تحديث العدد بنجاح من الخادم.',
     },
   },
 };

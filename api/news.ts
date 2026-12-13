@@ -15,7 +15,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const params = getSearchParams(req);
     const lang = parseLanguage(params.get('lang'));
     const category = (params.get('category') ?? 'all').slice(0, 48);
-    const query = (params.get('q') ?? '').slice(0, 120);
+    const query = (params.get('q') ?? '').replace(/\s+/g, ' ').trim();
 
     const payload = await getNewsArticles({ lang, category, query });
     const cacheHeader =

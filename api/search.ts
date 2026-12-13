@@ -5,6 +5,7 @@ import {
   parseLanguage,
   parseSearchCategory,
   parseSourceFilter,
+  readJsonBody,
   sendJson,
   type ApiRequest,
   type ApiResponse,
@@ -12,22 +13,32 @@ import {
 import { runGlobalSearch } from '../server/search.ts';
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
-  if (!allowMethods(req, res, ['GET'])) return;
+  if (!allowMethods(req, res, ['GET', 'POST'])) return;
 
+  const isPost = (req.method ?? 'GET').toUpperCase() === 'POST';
+  const body = isPost ? await readJsonBody(req) : {};
   const params = getSearchParams(req);
-  const query = (params.get('q') ?? '').trim().slice(0, 320);
+
+  const rawQuery =
+    isPost && typeof (body.q ?? body.query) === 'string'
+      ? String(body.q ?? body.query)
+      : (params.get('q') ?? '');
+  const query = rawQuery.replace(/\s+/g, ' ').trim();
   if (!query) {
     sendJson(res, 400, { error: 'Search query is required.' });
     return;
   }
 
   try {
-    const lang = parseLanguage(params.get('lang'));
-    const category = parseSearchCategory(params.get('category'));
-    const sort: SortOrder = params.get('sort') === 'newest' ? 'newest' : 'relevance';
-    const sourceFilter = parseSourceFilter(params.get('source'));
-    const verifiedOnly = params.get('verified') === 'true';
-    const page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1);
+    const lang = parseLanguage(isPost ? body.lang : params.get('lang'));
+    const category = parseSearchCategory(isPost ? body.category : params.get('category'));
+    const rawSort = isPost ? body.sort : params.get('sort');
+    const sort: SortOrder = rawSort === 'newest' ? 'newest' : 'relevance';
+    const sourceFilter = parseSourceFilter(isPost ? body.source : params.get('source'));
+    const rawVerified = isPost ? body.verified : params.get('verified');
+    const verifiedOnly = rawVerified === true || rawVerified === 'true';
+    const rawPage = isPost ? body.page : params.get('page');
+    const page = Math.max(1, Number.parseInt(String(rawPage ?? '1'), 10) || 1);
 
     const result = await runGlobalSearch({
       query,

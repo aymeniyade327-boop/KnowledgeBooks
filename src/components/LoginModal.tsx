@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, Loader2, Lock, WifiOff } from 'lucide-react';
+import { AlertCircle, BarChart3, Loader2, Lock, WifiOff } from 'lucide-react';
 import type { Language } from '../types.ts';
 import type { TranslationDictionary } from '../i18n.ts';
 import type { AuthErrorKey } from '../contexts/AuthContext.tsx';
@@ -14,6 +14,7 @@ interface LoginModalProps {
   offline: boolean;
   authErrorKey: AuthErrorKey | null;
   onGoogleSignIn: () => void;
+  onOpenPublicDashboard: () => void;
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
@@ -24,6 +25,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   offline,
   authErrorKey,
   onGoogleSignIn,
+  onOpenPublicDashboard,
 }) => {
   const activeErrorMessage = offline
     ? t.auth.offlineError
@@ -147,6 +149,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               <span>{t.auth.continueWithGoogle}</span>
             </>
           )}
+        </button>
+
+        {/* Public Dashboard Link (Open Without Sign-In) */}
+        <button
+          type="button"
+          onClick={onOpenPublicDashboard}
+          className="w-full min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/80 hover:bg-blue-50/60 hover:border-[#1D4ED8] text-[#0A1628] text-xs font-semibold transition-colors flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]"
+        >
+          <BarChart3 className="w-4 h-4 text-[#1D4ED8] shrink-0" aria-hidden="true" />
+          <span>{t.publicDashboard.openBtn}</span>
         </button>
 
         {/* Access Notice */}

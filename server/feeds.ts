@@ -1136,21 +1136,44 @@ export async function fetchFacebookPageNews(
 
   let filtered = baseArticles.filter((a) => !isIsraeliNewsItem(a));
   if (query.trim()) {
-    const q = query.trim().toLowerCase();
-    const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
-    filtered = filtered.filter((a) => {
-      const hay = `${a.title} ${a.summary} ${a.sourceName}`.toLowerCase();
-      if (hay.includes(q)) return true;
-      if (tokens.length === 0) return false;
-      const matches = tokens.filter((tok) => hay.includes(tok)).length;
-      return matches >= Math.ceil(tokens.length / 2);
-    });
+    filtered = filtered.filter((a) =>
+      matchesLongQuery(`${a.title} ${a.summary} ${a.sourceName}`, query)
+    );
   }
 
   return {
     status: 'ok',
     articles: filtered,
   };
+}
+
+const QUERY_STOPWORDS = new Set([
+  'the', 'a', 'an', 'of', 'in', 'on', 'for', 'and', 'or', 'to', 'with', 'about', 'between', 'from', 'does', 'work',
+  'what', 'which', 'who', 'where', 'when', 'why', 'how', 'is', 'are', 'was', 'were', 'have', 'has', 'had', 'can',
+  'could', 'will', 'would', 'should', 'this', 'that', 'these', 'those', 'into', 'more', 'most',
+  'le', 'la', 'les', 'un', 'une', 'des', 'du', 'de', 'dans', 'pour', 'et', 'ou', 'sur', 'avec', 'est', 'sont',
+  'qui', 'que', 'quoi', 'quel', 'quelle', 'comment', 'pourquoi', 'quand', 'par',
+  'في', 'من', 'على', 'إلى', 'عن', 'مع', 'بين', 'ما', 'هي', 'هو', 'هل', 'كيف', 'لماذا', 'أين', 'متى', 'التي',
+  'الذي', 'أو', 'ثم', 'كل', 'بعض', 'حول', 'أكثر', 'أهم', 'يمكن', 'خلال', 'هذا', 'هذه', 'ذلك', 'تلك',
+]);
+
+function matchesLongQuery(haystack: string, rawQuery: string): boolean {
+  const q = rawQuery.replace(/\s+/g, ' ').trim().toLowerCase();
+  if (!q) return true;
+  const hay = haystack.toLowerCase();
+  if (hay.includes(q)) return true;
+
+  const cleaned = q.replace(/[?؟!.,;:«»"“”()[\]]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const allTokens = cleaned.split(/\s+/).filter((t) => t.length >= 2);
+  if (allTokens.length === 0) return false;
+
+  const meaningful = allTokens.filter((t) => !QUERY_STOPWORDS.has(t));
+  const tokens = Array.from(new Set(meaningful.length > 0 ? meaningful : allTokens));
+  const matches = tokens.filter((tok) => hay.includes(tok)).length;
+
+  if (tokens.length <= 2) return matches === tokens.length;
+  if (tokens.length <= 4) return matches >= Math.ceil(tokens.length / 2);
+  return matches >= Math.min(3, Math.ceil(tokens.length * 0.35));
 }
 
 function inferCategoryFromText(text: string): string {
@@ -1243,15 +1266,9 @@ export async function getNewsArticles(params: {
   }
 
   if (query.trim()) {
-    const q = query.trim().toLowerCase();
-    const tokens = q.split(/\s+/).filter((t) => t.length >= 2);
-    liveArticles = liveArticles.filter((a) => {
-      const hay = `${a.title} ${a.summary} ${a.sourceName} ${a.category}`.toLowerCase();
-      if (hay.includes(q)) return true;
-      if (tokens.length === 0) return false;
-      const matches = tokens.filter((tok) => hay.includes(tok)).length;
-      return matches >= Math.ceil(tokens.length / 2);
-    });
+    liveArticles = liveArticles.filter((a) =>
+      matchesLongQuery(`${a.title} ${a.summary} ${a.sourceName} ${a.category}`, query)
+    );
   }
 
   liveArticles = liveArticles.filter((a) => !isIsraeliNewsItem(a));
@@ -1450,12 +1467,8 @@ export async function getVideos(params: {
     combined = combined.filter((v) => v.category === category);
   }
   if (query.trim()) {
-    const q = query.trim().toLowerCase();
-    combined = combined.filter(
-      (v) =>
-        v.title.toLowerCase().includes(q) ||
-        v.description.toLowerCase().includes(q) ||
-        v.channelName.toLowerCase().includes(q)
+    combined = combined.filter((v) =>
+      matchesLongQuery(`${v.title} ${v.description} ${v.channelName}`, query)
     );
   }
 

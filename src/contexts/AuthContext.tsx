@@ -31,6 +31,7 @@ interface AuthContextValue {
   signingIn: boolean;
   offline: boolean;
   authErrorKey: AuthErrorKey | null;
+  accountSyncError: string | null;
   signInWithGoogle: (preferredLang: Language) => Promise<void>;
   signOutUser: () => Promise<void>;
   clearAuthError: () => void;
@@ -77,6 +78,7 @@ export const AuthProvider: React.FC<{
   const [authErrorKey, setAuthErrorKey] = useState<AuthErrorKey | null>(
     hasFirebaseInitError ? 'invalidConfigError' : isFirebaseConfigured ? null : 'notConfiguredError'
   );
+  const [accountSyncError, setAccountSyncError] = useState<string | null>(null);
 
   useEffect(() => {
     function handleOnline() {
@@ -114,9 +116,15 @@ export const AuthProvider: React.FC<{
             firebaseUser.email ?? '',
             firebaseUser.photoURL,
             langRef.current
-          ).catch((err) => {
-            console.warn('Firestore profile sync skipped:', err);
-          });
+          )
+            .then(() => {
+              setAccountSyncError(null);
+            })
+            .catch((err) => {
+              const msg = err instanceof Error ? err.message : String(err);
+              setAccountSyncError(msg);
+              console.warn('Firestore profile sync skipped:', err);
+            });
         }
       },
       () => {
@@ -146,15 +154,20 @@ export const AuthProvider: React.FC<{
     try {
       const credential = await signInWithPopup(auth, googleProvider);
       if (credential.user) {
-        void syncUserProfile(
-          credential.user.uid,
-          credential.user.displayName ?? '',
-          credential.user.email ?? '',
-          credential.user.photoURL,
-          preferredLang
-        ).catch((err) => {
-          console.warn('Firestore profile sync skipped:', err);
-        });
+        try {
+          await syncUserProfile(
+            credential.user.uid,
+            credential.user.displayName ?? '',
+            credential.user.email ?? '',
+            credential.user.photoURL,
+            preferredLang
+          );
+          setAccountSyncError(null);
+        } catch (syncErr) {
+          const msg = syncErr instanceof Error ? syncErr.message : String(syncErr);
+          setAccountSyncError(msg);
+          console.warn('Firestore profile sync skipped:', syncErr);
+        }
       }
     } catch (error) {
       setAuthErrorKey(mapFirebaseAuthError(error));
@@ -166,6 +179,7 @@ export const AuthProvider: React.FC<{
   const signOutUser = useCallback(async () => {
     if (!auth) return;
     setAuthErrorKey(null);
+    setAccountSyncError(null);
     await signOut(auth);
     setUser(null);
   }, []);
@@ -182,6 +196,7 @@ export const AuthProvider: React.FC<{
         signingIn,
         offline,
         authErrorKey,
+        accountSyncError,
         signInWithGoogle,
         signOutUser,
         clearAuthError,

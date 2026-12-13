@@ -14,7 +14,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const body = await readJsonBody(req);
-    const query = typeof body.query === 'string' ? body.query.trim().slice(0, 320) : '';
+    const query = typeof body.query === 'string' ? body.query.replace(/\s+/g, ' ').trim() : '';
     const lang = parseLanguage(body.lang);
     const rawSources = Array.isArray(body.sources) ? body.sources : [];
 

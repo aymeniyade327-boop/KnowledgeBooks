@@ -3,7 +3,7 @@ import type { CategoryItem, Language } from '../types.ts';
 const LOCALE_MAP: Record<Language, string> = {
   en: 'en-US',
   fr: 'fr-FR',
-  ar: 'ar-EG',
+  ar: 'ar-EG-u-nu-latn',
 };
 
 export function formatPublishedDate(iso: string, lang: Language): string {

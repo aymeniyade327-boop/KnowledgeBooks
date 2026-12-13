@@ -47,6 +47,43 @@
         }
       },
       "required": ["uid", "displayName", "email", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "AccountMarker": {
+      "title": "AccountMarker",
+      "description": "Immutable once-per-UID registration marker paired atomically with public account counter increment",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Registration marker creation server timestamp"
+        }
+      },
+      "required": ["uid", "createdAt"]
+    },
+    "PublicAccountStats": {
+      "title": "PublicAccountStats",
+      "description": "Anonymous aggregate total registered accounts counter for the Public Dashboard (zero PII)",
+      "type": "object",
+      "properties": {
+        "totalRegisteredAccounts": {
+          "type": "integer",
+          "description": "Total number of verified KnowledgeBooks registered accounts"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest registration increment"
+        }
+      },
+      "required": ["totalRegisteredAccounts", "updatedAt"]
     }
   },
   "firestore": {
@@ -55,6 +92,18 @@
         "$ref": "#/entities/UserProfile"
       },
       "description": "Private owner-only authenticated user profile records"
+    },
+    "/account_markers/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AccountMarker"
+      },
+      "description": "Owner-only immutable marker preventing double-counting a user in public_stats/accounts"
+    },
+    "/public_stats/{statId}": {
+      "schema": {
+        "$ref": "#/entities/PublicAccountStats"
+      },
+      "description": "Publicly readable anonymous aggregate account statistic document at statId='accounts'"
     }
   }
 }

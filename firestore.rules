@@ -47,6 +47,22 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidAccountMarker(data) {
+      return data.keys().hasAll(['uid', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPublicAccountStats(data) {
+      return data.keys().hasAll(['totalRegisteredAccounts', 'updatedAt'])
+        && data.keys().hasOnly(['totalRegisteredAccounts', 'updatedAt'])
+        && data.totalRegisteredAccounts is int
+        && data.totalRegisteredAccounts >= 0
+        && data.updatedAt is timestamp;
+    }
+
     match /users/{userId} {
       allow get: if isValidId(userId) && isOwner(userId);
       allow list: if false;
@@ -66,6 +82,43 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'preferredLanguage', 'updatedAt']);
       allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    match /account_markers/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isVerifiedEmailUser()
+        && isValidAccountMarker(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/public_stats/accounts)
+        && getAfter(/databases/$(database)/documents/public_stats/accounts).data.updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /public_stats/{statId} {
+      allow get: if isValidId(statId) && statId == 'accounts';
+      allow list: if false;
+      allow create: if isValidId(statId)
+        && statId == 'accounts'
+        && isVerifiedEmailUser()
+        && isValidPublicAccountStats(incoming())
+        && incoming().totalRegisteredAccounts == 1
+        && incoming().updatedAt == request.time
+        && !exists(/databases/$(database)/documents/account_markers/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/account_markers/$(request.auth.uid));
+      allow update: if isValidId(statId)
+        && statId == 'accounts'
+        && isVerifiedEmailUser()
+        && isValidPublicAccountStats(incoming())
+        && incoming().totalRegisteredAccounts == existing().totalRegisteredAccounts + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['totalRegisteredAccounts', 'updatedAt'])
+        && !exists(/databases/$(database)/documents/account_markers/$(request.auth.uid))
+        && existsAfter(/databases/$(database)/documents/account_markers/$(request.auth.uid));
+      allow delete: if false;
     }
   }
 }

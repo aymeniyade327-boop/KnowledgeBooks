@@ -99,7 +99,7 @@ function getPaginationWindow(current: number, total: number): Array<number | 'el
 function formatPublishedLabel(iso: string, lang: Language): string {
   const ts = Date.parse(iso);
   if (Number.isNaN(ts)) return '';
-  const locale = lang === 'ar' ? 'ar-EG' : lang === 'fr' ? 'fr-FR' : 'en-US';
+  const locale = lang === 'ar' ? 'ar-EG-u-nu-latn' : lang === 'fr' ? 'fr-FR' : 'en-US';
   const dateStr = new Intl.DateTimeFormat(locale, {
     year: 'numeric',
     month: 'short',

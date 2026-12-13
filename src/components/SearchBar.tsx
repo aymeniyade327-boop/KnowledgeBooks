@@ -30,6 +30,14 @@ export const SearchBar: React.FC<SearchBarProps> = ({
   const [suggestions, setSuggestions] = useState<SuggestResponse['suggestions']>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 144)}px`;
+  }, [value, size]);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -95,19 +103,31 @@ export const SearchBar: React.FC<SearchBarProps> = ({
     onSearch(clean);
   }
 
-  function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!showDropdown) return;
-    if (e.key === 'ArrowDown') {
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (showDropdown) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev + 1) % dropdownItems.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setActiveIndex((prev) => (prev <= 0 ? dropdownItems.length - 1 : prev - 1));
+        return;
+      }
+      if (e.key === 'Enter' && !e.shiftKey && activeIndex >= 0 && dropdownItems[activeIndex]) {
+        e.preventDefault();
+        triggerSearch(dropdownItems[activeIndex].text);
+        return;
+      }
+      if (e.key === 'Escape') {
+        setFocused(false);
+        return;
+      }
+    }
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      setActiveIndex((prev) => (prev + 1) % dropdownItems.length);
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault();
-      setActiveIndex((prev) => (prev <= 0 ? dropdownItems.length - 1 : prev - 1));
-    } else if (e.key === 'Enter' && activeIndex >= 0 && dropdownItems[activeIndex]) {
-      e.preventDefault();
-      triggerSearch(dropdownItems[activeIndex].text);
-    } else if (e.key === 'Escape') {
-      setFocused(false);
+      triggerSearch(value);
     }
   }
 
@@ -132,10 +152,10 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           className={`text-slate-400 shrink-0 ms-3 ${isHero ? 'w-5 h-5' : 'w-4 h-4'}`}
           aria-hidden="true"
         />
-        <input
-          type="text"
+        <textarea
+          ref={textareaRef}
+          rows={1}
           value={value}
-          maxLength={320}
           onFocus={() => setFocused(true)}
           onChange={(e) => {
             onChange(e.target.value);
@@ -145,7 +165,7 @@ export const SearchBar: React.FC<SearchBarProps> = ({
           placeholder={t.searchEngine.placeholder}
           aria-label={t.searchEngine.searchBtn}
           autoComplete="off"
-          className={`flex-1 min-w-0 bg-transparent px-3 text-[#0A1628] placeholder:text-slate-400 focus:outline-none ${
+          className={`flex-1 min-w-0 bg-transparent px-3 text-[#0A1628] placeholder:text-slate-400 focus:outline-none resize-none overflow-y-auto max-h-36 leading-snug ${
             isHero ? 'py-2.5 text-base md:text-lg' : 'py-1.5 text-sm'
           }`}
         />

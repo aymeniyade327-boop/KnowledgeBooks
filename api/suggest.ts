@@ -14,7 +14,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const params = getSearchParams(req);
     const lang = parseLanguage(params.get('lang'));
-    const query = (params.get('q') ?? '').slice(0, 120);
+    const query = (params.get('q') ?? '').replace(/\s+/g, ' ').trim();
 
     const payload = await getAutocompleteSuggestions(query, lang);
     const cacheHeader =
