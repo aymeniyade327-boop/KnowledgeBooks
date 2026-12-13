@@ -9,6 +9,7 @@ import facebookNewsHandler from './api/news/facebook.ts';
 import newsSearchHandler from './api/news/search.ts';
 import searchHandler from './api/search.ts';
 import aiAnswerHandler from './api/search/ai-answer.ts';
+import publicStatsAccountsHandler from './api/public-stats/accounts.ts';
 import suggestHandler from './api/suggest.ts';
 import videosHandler from './api/videos.ts';
 
@@ -28,6 +29,7 @@ async function startDevServer() {
   app.all('/api/suggest', (req, res) => void suggestHandler(req, res));
   app.all('/api/search', (req, res) => void searchHandler(req, res));
   app.all('/api/search/ai-answer', (req, res) => void aiAnswerHandler(req, res));
+  app.all('/api/public-stats/accounts', (req, res) => void publicStatsAccountsHandler(req, res));
 
   // Vite in dev, static dist in production
   const isProd = process.env.NODE_ENV === 'production';

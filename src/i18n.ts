@@ -304,6 +304,12 @@ export interface TranslationDictionary {
     signInBtn: string;
     unavailableError: string;
     offlineRefreshError: string;
+    notFoundError: string;
+    serverError: string;
+    firebasePermissionError: string;
+    firebaseConfigError: string;
+    timeoutError: string;
+    networkOrCorsError: string;
     refreshSuccessMsg: string;
   };
 }
@@ -629,7 +635,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       unavailableError:
         'Unable to read the live account count right now. Please check your connection and retry.',
       offlineRefreshError:
-        'Cannot refresh from server while offline. Reconnect to the internet and try again.',
+        'Your device is offline. Reconnect to the internet and try again.',
+      notFoundError:
+        'Stats API endpoint not found (HTTP 404). Verify /api/public-stats/accounts is deployed.',
+      serverError:
+        'The server encountered an internal error (HTTP 500) while reading account statistics.',
+      firebasePermissionError:
+        'Firebase denied permission to read public account statistics (HTTP 403).',
+      firebaseConfigError:
+        'Firebase project configuration is missing or invalid on the server.',
+      timeoutError:
+        'The request timed out while waiting for the server response. Please retry.',
+      networkOrCorsError:
+        'Your device is online, but the browser could not reach the server API (network or CORS failure).',
       refreshSuccessMsg: 'Updated live from server successfully.',
     },
   },
@@ -953,7 +971,19 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       unavailableError:
         'Impossible de lire le compteur en direct actuellement. Vérifiez votre connexion et réessayez.',
       offlineRefreshError:
-        'Impossible d’actualiser depuis le serveur hors ligne. Reconnectez-vous à Internet et réessayez.',
+        'Votre appareil est hors ligne. Reconnectez-vous à Internet et réessayez.',
+      notFoundError:
+        'Route API introuvable (HTTP 404). Vérifiez le déploiement de /api/public-stats/accounts.',
+      serverError:
+        'Erreur interne du serveur (HTTP 500) lors de la lecture du compteur.',
+      firebasePermissionError:
+        'Firebase a refusé l’autorisation de lecture des statistiques publiques (HTTP 403).',
+      firebaseConfigError:
+        'La configuration Firebase est manquante ou invalide sur le serveur.',
+      timeoutError:
+        'Délai d’attente dépassé lors de la requête serveur. Veuillez réessayer.',
+      networkOrCorsError:
+        'Appareil connecté, mais impossible de joindre l’API serveur (erreur réseau ou CORS).',
       refreshSuccessMsg: 'Compteur actualisé avec succès depuis le serveur.',
     },
   },
@@ -1275,9 +1305,21 @@ export const TRANSLATIONS: Record<Language, TranslationDictionary> = {
       backToAppBtn: 'العودة إلى KnowledgeBooks',
       signInBtn: 'تسجيل الدخول عبر Google',
       unavailableError:
-        'تعذّر قراءة العدد المباشر للحسابات حالياً. يرجى التحقق من الاتصال والمحاولة مجدداً.',
+        'تعذّر قراءة العدد المباشر للحسابات حالياً. يرجى المحاولة مجدداً.',
       offlineRefreshError:
-        'تعذّر التحديث من الخادم لأن الجهاز غير متصل بالإنترنت. يرجى إعادة الاتصال والمحاولة مجدداً.',
+        'جهازك غير متصل بالإنترنت حاليًا. يرجى إعادة الاتصال بالشبكة والمحاولة مجدداً.',
+      notFoundError:
+        'مسار API الخاص بعدد الحسابات غير موجود (خطأ 404). تأكد من نشر المسار /api/public-stats/accounts.',
+      serverError:
+        'حدث خطأ داخلي في الخادم (خطأ 500) أثناء جلب عدد الحسابات من Firebase.',
+      firebasePermissionError:
+        'رفضت قواعد صلاحيات Firebase قراءة إحصائيات الحسابات العامة (خطأ 403).',
+      firebaseConfigError:
+        'إعدادات مشروع Firebase أو قاعدة البيانات غير مكتملة على الخادم (تحقق من متغيرات البيئة في Vercel).',
+      timeoutError:
+        'انتهت مهلة الطلب أثناء انتظار استجابة الخادم. يرجى المحاولة مرة أخرى.',
+      networkOrCorsError:
+        'جهازك متصل بالإنترنت، لكن تعذّر الوصول إلى واجهة الخادم (خطأ شبكة أو CORS أو حظر الاتصال).',
       refreshSuccessMsg: 'تم تحديث العدد بنجاح من الخادم.',
     },
   },

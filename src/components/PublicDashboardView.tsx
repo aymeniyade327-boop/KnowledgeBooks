@@ -13,8 +13,10 @@ import {
 import type { Language } from '../types.ts';
 import type { TranslationDictionary } from '../i18n.ts';
 import {
+  classifyDashboardError,
   refreshPublicAccountStats,
   subscribePublicAccountStats,
+  type DashboardStatsError,
   type PublicAccountStatsSnapshot,
 } from '../lib/firebase.ts';
 
@@ -41,6 +43,30 @@ function formatUpdatedTimestamp(iso: string | null, lang: Language): string {
   }).format(new Date(ts));
 }
 
+function resolveDashboardErrorMessage(
+  err: DashboardStatsError,
+  t: TranslationDictionary
+): string {
+  switch (err.kind) {
+    case 'offline':
+      return t.publicDashboard.offlineRefreshError;
+    case 'not_found':
+      return t.publicDashboard.notFoundError;
+    case 'firebase_permission':
+      return t.publicDashboard.firebasePermissionError;
+    case 'firebase_config':
+      return t.publicDashboard.firebaseConfigError;
+    case 'timeout':
+      return t.publicDashboard.timeoutError;
+    case 'network_or_cors':
+      return t.publicDashboard.networkOrCorsError;
+    case 'server_error':
+      return t.publicDashboard.serverError;
+    default:
+      return t.publicDashboard.unavailableError;
+  }
+}
+
 export const PublicDashboardView: React.FC<PublicDashboardViewProps> = ({
   lang,
   t,
@@ -56,6 +82,7 @@ export const PublicDashboardView: React.FC<PublicDashboardViewProps> = ({
   const [lastCheckedIso, setLastCheckedIso] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const refreshInFlightRef = useRef(false);
+  const hasServerDataRef = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -65,39 +92,43 @@ export const PublicDashboardView: React.FC<PublicDashboardViewProps> = ({
     const unsubscribe = subscribePublicAccountStats(
       (snapshot) => {
         if (!active) return;
+        hasServerDataRef.current = true;
         setStats(snapshot);
         setLoading(false);
         setError(null);
       },
-      () => {
+      (snapshotErr) => {
         if (!active) return;
+        // If /api/public-stats/accounts already succeeded, do not override live data with a client WebChannel error
+        if (hasServerDataRef.current) return;
+        const classified = classifyDashboardError(snapshotErr);
         setLoading(false);
-        setError(
-          typeof navigator !== 'undefined' && !navigator.onLine
-            ? t.publicDashboard.offlineRefreshError
-            : t.publicDashboard.unavailableError
-        );
+        setError(resolveDashboardErrorMessage(classified, t));
       }
     );
 
-    // Always perform an explicit server fetch when opening the Dashboard
+    // Always perform an explicit no-store server fetch when opening the Dashboard
     void refreshPublicAccountStats(lang)
       .then((fresh) => {
         if (!active) return;
+        hasServerDataRef.current = true;
         setStats(fresh);
         setLastCheckedIso(new Date().toISOString());
         setLoading(false);
         setError(null);
       })
-      .catch(() => {
-        // Live listener above handles error state if Firebase is unreachable
+      .catch((fetchErr) => {
+        if (!active) return;
+        const classified = classifyDashboardError(fetchErr);
+        setLoading(false);
+        setError(resolveDashboardErrorMessage(classified, t));
       });
 
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [lang, t.publicDashboard.offlineRefreshError, t.publicDashboard.unavailableError]);
+  }, [lang, t]);
 
   async function handleRefresh() {
     if (refreshInFlightRef.current || loading) return;
@@ -107,16 +138,13 @@ export const PublicDashboardView: React.FC<PublicDashboardViewProps> = ({
     setRefreshSuccess(null);
     try {
       const fresh = await refreshPublicAccountStats(lang);
+      hasServerDataRef.current = true;
       setStats(fresh);
       setLastCheckedIso(new Date().toISOString());
       setRefreshSuccess(t.publicDashboard.refreshSuccessMsg);
     } catch (err) {
-      const isOffline =
-        (typeof navigator !== 'undefined' && !navigator.onLine) ||
-        (err instanceof Error && err.message.toLowerCase().includes('offline'));
-      setError(
-        isOffline ? t.publicDashboard.offlineRefreshError : t.publicDashboard.unavailableError
-      );
+      const classified = classifyDashboardError(err);
+      setError(resolveDashboardErrorMessage(classified, t));
     } finally {
       refreshInFlightRef.current = false;
       setRefreshing(false);

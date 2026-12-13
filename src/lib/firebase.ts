@@ -450,28 +450,188 @@ export function subscribePublicAccountStats(
   );
 }
 
+export type DashboardStatsErrorKind =
+  | 'offline'
+  | 'not_found'
+  | 'server_error'
+  | 'firebase_permission'
+  | 'firebase_config'
+  | 'timeout'
+  | 'network_or_cors';
+
+export class DashboardStatsError extends Error {
+  readonly kind: DashboardStatsErrorKind;
+  readonly httpStatus?: number;
+  readonly code?: string;
+
+  constructor(
+    kind: DashboardStatsErrorKind,
+    message: string,
+    httpStatus?: number,
+    code?: string
+  ) {
+    super(message);
+    this.name = 'DashboardStatsError';
+    this.kind = kind;
+    this.httpStatus = httpStatus;
+    this.code = code;
+  }
+}
+
+export function classifyDashboardError(error: unknown): DashboardStatsError {
+  if (error instanceof DashboardStatsError) {
+    return error;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return new DashboardStatsError('offline', 'Browser navigator.onLine is false.');
+  }
+  if (error instanceof Error) {
+    if (error.name === 'AbortError') {
+      return new DashboardStatsError('timeout', 'Request timed out.');
+    }
+    const lower = error.message.toLowerCase();
+    if (lower.includes('permission-denied') || lower.includes('permission denied')) {
+      return new DashboardStatsError('firebase_permission', error.message, 403);
+    }
+    if (lower.includes('not configured') || lower.includes('missing')) {
+      return new DashboardStatsError('firebase_config', error.message, 500);
+    }
+    if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+      return new DashboardStatsError('network_or_cors', error.message);
+    }
+    return new DashboardStatsError('server_error', error.message);
+  }
+  return new DashboardStatsError('server_error', String(error));
+}
+
 export async function fetchPublicAccountStatsOnce(): Promise<PublicAccountStatsSnapshot> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    throw new Error('Network offline: unable to reach Firebase server.');
+    throw new DashboardStatsError('offline', 'Network offline: navigator.onLine is false.');
   }
-  if (!dbInstance) {
-    throw new Error('Firebase is not configured.');
-  }
-  const path = 'public_stats/accounts';
-  const ref = doc(dbInstance, 'public_stats', 'accounts');
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+  let response: Response;
   try {
-    const snap = await getDocFromServer(ref);
-    return parsePublicStatsDoc(snap.exists(), snap.data());
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
+    response = await fetch(`/api/public-stats/accounts?_ts=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        'Cache-Control': 'no-cache',
+        Pragma: 'no-cache',
+      },
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timeoutId);
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new DashboardStatsError('timeout', 'Request timed out after 10000ms.', 504);
+    }
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      throw new DashboardStatsError('offline', 'Device went offline during fetch.');
+    }
+    throw new DashboardStatsError(
+      'network_or_cors',
+      err instanceof Error ? err.message : 'Fetch failed while browser was online.'
+    );
+  } finally {
+    clearTimeout(timeoutId);
   }
+
+  interface PublicStatsApiResponse {
+    ok?: boolean;
+    code?: string;
+    error?: string;
+    totalRegisteredAccounts?: number;
+    updatedAt?: string | null;
+    initialized?: boolean;
+  }
+
+  let body: PublicStatsApiResponse | null = null;
+
+  try {
+    const parsed = (await response.json()) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      body = parsed as PublicStatsApiResponse;
+    }
+  } catch {
+    body = null;
+  }
+
+  if (response.status === 404) {
+    throw new DashboardStatsError(
+      'not_found',
+      body?.error || 'API route /api/public-stats/accounts returned 404.',
+      404,
+      body?.code
+    );
+  }
+
+  if (response.status === 403 || body?.code === 'FIREBASE_PERMISSION_DENIED') {
+    throw new DashboardStatsError(
+      'firebase_permission',
+      body?.error || 'Firebase permission denied (403).',
+      403,
+      body?.code
+    );
+  }
+
+  if (response.status === 408 || response.status === 504 || body?.code === 'UPSTREAM_TIMEOUT') {
+    throw new DashboardStatsError(
+      'timeout',
+      body?.error || `Request timed out (${response.status}).`,
+      response.status,
+      body?.code
+    );
+  }
+
+  if (response.status >= 500) {
+    if (
+      body?.code === 'FIREBASE_CONFIG_MISSING' ||
+      body?.code === 'FIREBASE_DATABASE_NOT_FOUND'
+    ) {
+      throw new DashboardStatsError(
+        'firebase_config',
+        body.error || 'Server Firebase configuration error.',
+        response.status,
+        body.code
+      );
+    }
+    throw new DashboardStatsError(
+      'server_error',
+      body?.error || `Server error (${response.status}).`,
+      response.status,
+      body?.code
+    );
+  }
+
+  if (!response.ok || !body || body.ok === false) {
+    throw new DashboardStatsError(
+      'server_error',
+      body?.error || `Unexpected API status ${response.status}.`,
+      response.status,
+      body?.code
+    );
+  }
+
+  const rawCount = body.totalRegisteredAccounts;
+  const totalRegisteredAccounts =
+    typeof rawCount === 'number' && Number.isInteger(rawCount) && rawCount >= 0 ? rawCount : 0;
+
+  return {
+    totalRegisteredAccounts,
+    updatedAt: typeof body.updatedAt === 'string' ? body.updatedAt : null,
+    initialized: Boolean(body.initialized),
+  };
 }
 
 export async function refreshPublicAccountStats(
   preferredLanguage: Language
 ): Promise<PublicAccountStatsSnapshot> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    throw new Error('Network offline: unable to reach Firebase server.');
+    throw new DashboardStatsError('offline', 'Network offline: navigator.onLine is false.');
   }
   const currentUser = authInstance?.currentUser;
   if (currentUser && currentUser.emailVerified) {
@@ -484,7 +644,7 @@ export async function refreshPublicAccountStats(
         preferredLanguage
       );
     } catch {
-      // Proceed to read live public_stats even if profile sync encounters a transient issue
+      // Proceed to read live public_stats from server API even if profile sync encounters a transient issue
     }
   }
   return fetchPublicAccountStatsOnce();
